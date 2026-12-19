@@ -26,7 +26,12 @@ interface LocalStoreFile {
   authAttempts: Record<string, AuthAttemptRecord>;
 }
 
-const LOCAL_STORE_PATH = path.join(process.cwd(), ".local-data", "store.json");
+function getLocalStorePath(): string {
+  return (
+    process.env.TT_LOCAL_STORE_PATH ||
+    path.join(process.cwd(), ".local-data", "store.json")
+  );
+}
 
 let _sql: NeonQueryFunction<false, false> | null = null;
 let _schemaReadyPromise: Promise<void> | null = null;
@@ -144,10 +149,11 @@ function readLocalStore(): LocalStoreFile {
     );
   }
   try {
-    if (!fs.existsSync(LOCAL_STORE_PATH)) {
+    const storePath = getLocalStorePath();
+    if (!fs.existsSync(/*turbopackIgnore: true*/ storePath)) {
       return { tournaments: {}, authAttempts: {} };
     }
-    const raw = fs.readFileSync(LOCAL_STORE_PATH, "utf-8");
+    const raw = fs.readFileSync(/*turbopackIgnore: true*/ storePath, "utf-8");
     const parsed = JSON.parse(raw) as LocalStoreFile;
     return {
       tournaments: parsed.tournaments ?? {},
@@ -159,11 +165,12 @@ function readLocalStore(): LocalStoreFile {
 }
 
 function writeLocalStore(store: LocalStoreFile): void {
-  const dir = path.dirname(LOCAL_STORE_PATH);
+  const storePath = getLocalStorePath();
+  const dir = path.dirname(storePath);
   if (!fs.existsSync(dir)) {
     fs.mkdirSync(dir, { recursive: true });
   }
-  fs.writeFileSync(LOCAL_STORE_PATH, JSON.stringify(store, null, 2), "utf-8");
+  fs.writeFileSync(storePath, JSON.stringify(store, null, 2), "utf-8");
 }
 
 // ============================================================================

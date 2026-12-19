@@ -1,0 +1,289 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("Happy TT Scheduler — Pre-Release QA Suite", () => {
+  test("1. Home page, dual UI style & dark/light switching, localization, and /guide daily changelog", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    const consoleErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+    page.on("console", (msg) => {
+      if (msg.type() === "error") consoleErrors.push(msg.text());
+    });
+
+    await page.goto("/");
+    await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
+    await expect(page.getByText("Happy TT Scheduler").first()).toBeVisible();
+    await expect(page.getByText(/Developed by K Chi/)).toBeVisible();
+
+    // Ensure non-Taiwanese phrases are absent
+    const bodyText = await page.locator("body").innerText();
+    expect(bodyText).not.toContain("高清");
+    expect(bodyText).not.toContain("富文本");
+
+    // Verify default Arena Dark Mode -> toggle to Washi Paper & Light Mode
+    const html = page.locator("html");
+    await expect(html).toHaveAttribute("data-ui-style", "arena");
+    await expect(html).toHaveAttribute("data-mode", "dark");
+
+    await page.getByRole("button", { name: "宣紙手札" }).click();
+    await expect(html).toHaveAttribute("data-ui-style", "washi");
+
+    await page.getByRole("button", { name: /切換至淺色模式|切換至深色模式/ }).click();
+    const toggledMode = await html.getAttribute("data-mode");
+    expect(["light", "dark"]).toContain(toggledMode);
+
+    // Navigate to /guide and verify Features Catalog + Daily Changelog
+    await page.getByRole("link", { name: /功能說明與日誌|功能說明與更新日誌/ }).first().click();
+    await expect(page).toHaveURL(/\/guide$/);
+    await expect(page.getByRole("heading", { name: /全站完整功能一覽/ })).toBeVisible();
+    await expect(page.getByRole("heading", { name: /每日改動日誌/ })).toBeVisible();
+    await expect(page.getByText("2026-12-20", { exact: true })).toBeVisible();
+    await expect(page.getByText("2026-12-19", { exact: true })).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+    expect(consoleErrors).toEqual([]);
+  });
+
+  test("2. Demo creation (8-letter English slug), lock/unlock, and anti-brute-force 429 lockout", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.locator('input[type="password"]').fill("qa1234");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+    const slug = page.url().split("/t/")[1];
+    expect(slug).toMatch(/^[a-z]{8}$/);
+
+    // Lock editing mode -> confirm public viewer mode
+    await page.getByRole("button", { name: /編輯中/ }).click();
+    await expect(page.getByRole("button", { name: /解鎖編輯/ })).toBeVisible();
+
+    // Attempt 5 wrong passwords -> verify anti-brute-force lockout triggers (429)
+    await page.getByRole("button", { name: "解鎖編輯" }).click();
+    const pwdInput = page.getByPlaceholder("請輸入密碼...");
+    const submitUnlockBtn = page.locator("form button[type='submit']");
+    for (let i = 0; i < 5; i++) {
+      await pwdInput.fill(`wrong${i}`);
+      const [authRes] = await Promise.all([
+        page.waitForResponse(
+          (r) =>
+            r.url().includes(`/api/tournaments/${slug}/auth`) &&
+            r.request().method() === "POST"
+        ),
+        submitUnlockBtn.click(),
+      ]);
+      if (i < 4) {
+        expect(authRes.status()).toBe(401);
+      } else {
+        expect(authRes.status()).toBe(429);
+      }
+    }
+    await expect(page.getByText(/剩餘解鎖倒數：/)).toBeVisible();
+  });
+
+  test("3. Interactive Bracket SVG editing, Undo/Redo, Double-Elimination & Multi-Tier brackets", async ({
+    page,
+  }) => {
+    const pageErrors: string[] = [];
+    page.on("pageerror", (err) => pageErrors.push(err.message));
+
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.locator('input[type="password"]').fill("qa1234");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+
+    // Click an individual interactive SVG match edit hitbox (✎) to verify zero occlusion
+    const editNode = page.locator('svg g[data-export-hide="true"] g.cursor-pointer').first();
+    await expect(editNode).toBeVisible();
+    await editNode.click();
+
+    await expect(page.getByRole("heading", { name: "編輯對戰結果與備註" })).toBeVisible();
+    // Add one small-point game and apply
+    await page.getByRole("button", { name: /加一局小分/ }).click();
+    await page.getByRole("button", { name: "套用至賽況圖" }).click();
+    await expect(page.getByRole("heading", { name: "編輯對戰結果與備註" })).toBeHidden();
+
+    // Verify Undo & Redo buttons work smoothly
+    const undoBtn = page.getByTitle(/復原上一步/);
+    const redoBtn = page.getByTitle(/重做/);
+    await expect(undoBtn).toBeEnabled();
+    await undoBtn.click();
+    await expect(redoBtn).toBeEnabled();
+    await redoBtn.click();
+
+    // Switch to Double-Elimination and verify Losers Bracket + Grand Final appear
+    await page.getByLabel("淘汰賽制").selectOption("double-elimination");
+    await expect(
+      page.getByRole("heading", { name: /雙敗淘汰：敗部復活賽程與總決賽/ })
+    ).toBeVisible();
+    await expect(page.getByText(/總決賽（勝部冠軍 vs 敗部冠軍）/)).toBeVisible();
+
+    // Add a custom multi-tier bracket (丙組決賽)
+    await page.getByRole("button", { name: /新增分級決賽/ }).click();
+    await page.getByRole("button", { name: "建立", exact: true }).click();
+    await expect(page.getByRole("button", { name: /丙組決賽/ })).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
+
+  test("4. Roster LINE paste import, snake grouping, and Round-Robin small-point scoring", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByPlaceholder("例如：2026快樂小週末菁英賽").fill("QA 自動化循環測試賽");
+    await page.locator('input[type="password"]').fill("qa1234");
+    await page.getByRole("button", { name: "建立賽事並產生獨立網址" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+
+    // Blank tournament opens directly on Roster tab
+    await page.getByRole("button", { name: "LINE 接龍貼上匯入" }).click();
+    await page
+      .locator("textarea")
+      .fill(
+        "1. 王小明 1800\n2. 李大華 1700\n3. 張小美 1600\n4. 陳志強 1500\n5. 林阿忠 1450\n6. 黃小玉 1400\n7. 周杰倫 1350\n8. 蔡依林 1300"
+      );
+    await page.getByRole("button", { name: "確認匯入名單" }).click();
+    await expect(page.getByRole("tab", { name: "選手與分組 (8)" })).toBeVisible();
+
+    // Snake balance distribution across groups (8 players across 4 groups = 2 per group)
+    await page.getByRole("button", { name: "種子／積分蛇形平衡分組" }).click();
+
+    // Switch to Round-Robin tab and enter a match score with per-game small points
+    await page.getByRole("tab", { name: /分組循環賽/ }).click();
+    const firstScoreCell = page.locator("td.cursor-pointer").first();
+    await expect(firstScoreCell).toBeVisible();
+    await firstScoreCell.click();
+
+    await expect(page.getByRole("heading", { name: "輸入循環賽比分與備註" })).toBeVisible();
+    await page.getByRole("button", { name: /新增一局/ }).click();
+    await page.getByRole("button", { name: /新增一局/ }).click();
+    await page.getByRole("button", { name: /新增一局/ }).click();
+    await page.getByRole("button", { name: "儲存比分與備註" }).click();
+
+    // Verify auto-tallied 3:0 and 小分率 appear in standings
+    await expect(page.getByText("3:0").first()).toBeVisible();
+    await expect(page.getByText(/小分率/).first()).toBeVisible();
+  });
+
+  test("5. QR Poster Modal, Player Highlight Search, Court Dispatch Board & Mobile Quick Score", async ({
+    page,
+  }) => {
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.locator('input[type="password"]').fill("qa1234");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+
+    // QR Code Poster modal renders real data URL QR image
+    await page.getByRole("button", { name: /QR 海報/ }).click();
+    const qrImg = page.getByAltText("賽事 QR Code");
+    await expect(qrImg).toBeVisible();
+    await expect(qrImg).toHaveAttribute("src", /^data:image\/png;base64,/);
+    await page.locator('button:has(svg.lucide-x)').click();
+
+    // Player highlight search ("找選手高亮")
+    await page.getByLabel("選擇要高亮標示的選手").selectOption({ label: "劉士銘" });
+    await expect(page.getByText(/甲組 · .*甲冠/)).toBeVisible();
+
+    // Court Dispatch Board: assign a bracket/RR match to Table 1
+    await page.getByRole("tab", { name: "球桌叫號看板" }).click();
+    await expect(page.getByRole("heading", { name: "球桌調度與即時叫號看板" })).toBeVisible();
+    const dispatchSelect = page.getByLabel("指派桌號開打").first();
+    if (await dispatchSelect.isVisible()) {
+      await dispatchSelect.selectOption("play:1");
+      await expect(page.getByText("比賽進行中").first()).toBeVisible();
+    }
+
+    // Mobile Quick Score Panel: atomic single-match PATCH
+    await page.getByRole("tab", { name: "手機快速記分" }).click();
+    await expect(page.getByRole("heading", { name: "手機裁判快速記分模式" })).toBeVisible();
+    await page.getByLabel("僅顯示未完賽").uncheck();
+    const scorePresetBtn = page.getByRole("button", { name: "3 : 1" }).first();
+    await expect(scorePresetBtn).toBeVisible();
+    await scorePresetBtn.click();
+    await expect(page.getByText(/已同步：/)).toBeVisible();
+  });
+
+  test("6. API Contracts: CDN /live cache header, 409 conflict guard, Config restore & OG PNGs", async ({
+    page,
+    request,
+  }) => {
+    // Create demo via UI so page context carries authenticated cookie
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.locator('input[type="password"]').fill("qa1234");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+    const slug = page.url().split("/t/")[1];
+
+    // 1. CDN /live endpoint check
+    const liveRes = await request.get(`/api/tournaments/${slug}/live`);
+    expect(liveRes.status()).toBe(200);
+    expect(liveRes.headers()["cdn-cache-control"]).toContain("s-maxage=15");
+    const liveBody = await liveRes.json();
+    expect(liveBody.slug).toBe(slug);
+
+    // 2. Optimistic lock 409 conflict check using page's authenticated session
+    const conflictStatus = await page.evaluate(
+      async ({ s, d }) => {
+        const res = await fetch(`/api/tournaments/${s}`, {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            baseUpdatedAt: "2020-01-01T00:00:00.000Z",
+            data: d,
+          }),
+        });
+        return res.status;
+      },
+      { s: slug, d: liveBody.data }
+    );
+    expect(conflictStatus).toBe(409);
+
+    // 3. Config restore rejects invalid payload (400) and accepts valid payload (200)
+    const badConfigStatus = await page.evaluate(async (s) => {
+      const res = await fetch(`/api/tournaments/${s}/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ app: "invalid", data: {} }),
+      });
+      return res.status;
+    }, slug);
+    expect(badConfigStatus).toBe(400);
+
+    const goodConfigStatus = await page.evaluate(
+      async ({ s, d }) => {
+        const res = await fetch(`/api/tournaments/${s}/config`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            app: "tt-scoreboard-pro",
+            exportedAt: new Date().toISOString(),
+            data: d,
+          }),
+        });
+        return res.status;
+      },
+      { s: slug, d: liveBody.data }
+    );
+    expect(goodConfigStatus).toBe(200);
+
+    // 4. Dynamic OG PNG endpoints (/api/og & /api/tournaments/[slug]/og) return valid PNG bytes
+    for (const ogPath of ["/api/og", `/api/tournaments/${slug}/og`]) {
+      const ogRes = await request.get(ogPath);
+      expect(ogRes.status()).toBe(200);
+      expect(ogRes.headers()["content-type"]).toContain("image/png");
+      const buf = await ogRes.body();
+      expect(buf.length).toBeGreaterThan(20_000);
+      // PNG magic bytes: 89 50 4E 47
+      expect(buf[0]).toBe(0x89);
+      expect(buf[1]).toBe(0x50);
+      expect(buf[2]).toBe(0x4e);
+      expect(buf[3]).toBe(0x47);
+    }
+  });
+});

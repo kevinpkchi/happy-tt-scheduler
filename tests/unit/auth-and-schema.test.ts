@@ -1,0 +1,100 @@
+import { describe, expect, it } from "vitest";
+import {
+  generateTournamentSlug,
+  hashPassword,
+  sanitizeCustomSlug,
+  signEditToken,
+  verifyEditToken,
+  verifyPassword,
+} from "@/lib/auth";
+import { noteHasContent, noteToPlainText, splitRichNoteIntoLines } from "@/lib/rich-note";
+import { createDemoTournamentData } from "@/lib/demo-data";
+import { TournamentConfigFileSchema, TournamentDataSchema } from "@/types/tournament";
+
+describe("Short Slugs & Security Auth Utilities", () => {
+  it("generates strictly 8-character lowercase English slugs with low collision rate", () => {
+    const seen = new Set<string>();
+    for (let i = 0; i < 500; i++) {
+      const slug = generateTournamentSlug();
+      expect(slug).toMatch(/^[a-z]{8}$/);
+      seen.add(slug);
+    }
+    expect(seen.size).toBe(500);
+  });
+
+  it("sanitizes custom slugs safely", () => {
+    expect(sanitizeCustomSlug("  Spring_2026!!  ")).toBe("spring_2026");
+    expect(sanitizeCustomSlug("---hello world---")).toBe("hello-world");
+    expect(sanitizeCustomSlug("")).toBe("");
+  });
+
+  it("hashes and verifies passwords with scrypt and timing-safe comparison", () => {
+    const hash = hashPassword("happy2026");
+    expect(hash.startsWith("scrypt$")).toBe(true);
+    expect(verifyPassword("happy2026", hash)).toBe(true);
+    expect(verifyPassword("wrongpass", hash)).toBe(false);
+    expect(verifyPassword("happy2026", "invalid-hash")).toBe(false);
+  });
+
+  it("signs edit tokens bound to slug and password version, rejecting tampering", () => {
+    const hash1 = hashPassword("secret1");
+    const hash2 = hashPassword("secret2");
+    const token = signEditToken("abcdefgh", hash1);
+
+    expect(verifyEditToken(token, "abcdefgh", hash1)).toBe(true);
+    expect(verifyEditToken(token, "otherabc", hash1)).toBe(false);
+    // Rotating password immediately invalidates old token!
+    expect(verifyEditToken(token, "abcdefgh", hash2)).toBe(false);
+    // Tampering with signature invalidates token
+    expect(verifyEditToken(`${token}x`, "abcdefgh", hash1)).toBe(false);
+    expect(verifyEditToken(undefined, "abcdefgh", hash1)).toBe(false);
+  });
+});
+
+describe("Rich Note & Schema Validation", () => {
+  it("parses multi-line rich text notes preserving styling attributes", () => {
+    const note = {
+      spans: [
+        { id: "1", text: "第43場\n19:30", bold: true, color: "#dc2626", fontSize: 16 },
+        { id: "2", text: " 第2桌", italic: true, underline: true },
+      ],
+    };
+    expect(noteHasContent(note)).toBe(true);
+    expect(noteToPlainText(note)).toBe("第43場\n19:30 第2桌");
+    const lines = splitRichNoteIntoLines(note);
+    expect(lines).toHaveLength(2);
+    expect(lines[0][0]).toMatchObject({ text: "第43場", bold: true, color: "#dc2626" });
+    expect(lines[1]).toHaveLength(2);
+    expect(noteHasContent({ spans: [{ id: "e", text: "   " }] })).toBe(false);
+  });
+
+  it("validates TournamentData and Config JSON schemas including new fields", () => {
+    const demo = createDemoTournamentData();
+    demo.settings.courtCount = 8;
+    demo.roundRobinMatches[0].court = "2";
+    demo.roundRobinMatches[0].matchStatus = "in_progress";
+    demo.roundRobinMatches[0].gameScores = [
+      { p1: 11, p2: 8 },
+      { p1: 11, p2: 6 },
+    ];
+
+    expect(TournamentDataSchema.safeParse(demo).success).toBe(true);
+    expect(
+      TournamentConfigFileSchema.safeParse({
+        app: "tt-scoreboard-pro",
+        exportedAt: new Date().toISOString(),
+        sourceSlug: "abcdefgh",
+        data: demo,
+      }).success
+    ).toBe(true);
+
+    // Rejects malformed config
+    expect(
+      TournamentConfigFileSchema.safeParse({
+        app: "wrong-app",
+        exportedAt: "now",
+        data: {},
+      }).success
+    ).toBe(false);
+  });
+});

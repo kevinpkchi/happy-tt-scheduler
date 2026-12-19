@@ -168,6 +168,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "升級單局小分紀錄與三方互咬小分得失率自動排序；淘汰賽新增「多層分級決賽（丙／丁組）」與「雙敗淘汰（勝部＋敗部＋總決賽）」。",
       "加入編輯復原（Undo/Redo）、危險操作防呆確認、雙人編輯衝突智慧合併保護，以及公開檢視頁 CDN 省流自動即時更新。",
       "新增本「功能說明與每日更新日誌」頁面（/guide）。",
+      "建立四層發布前 QA 自動化測試閘門（TypeScript 檢查、Vitest 核心邏輯與安全單元測試、正式環境建置、Playwright 全端互動介面 E2E 測試）與 GitHub Actions CI，確保全數通過才能部署上線。",
     ],
   },
   {
