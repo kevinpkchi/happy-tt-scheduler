@@ -5,6 +5,7 @@ import { isTournamentEditableByRequest } from "@/lib/auth";
 import { computeBracketRankings } from "@/lib/tournament-engine";
 import { isBracketConfigured } from "@/lib/og-bracket";
 import { TournamentWorkspace } from "@/components/TournamentWorkspace";
+import { resolveTickerMessages } from "@/types/tournament";
 
 export const dynamic = "force-dynamic";
 
@@ -125,6 +126,8 @@ export default async function TournamentPage({
     dbGetSystemSettings(),
   ]);
 
+  const tickerMessages = resolveTickerMessages(sysSettings);
+
   return (
     <TournamentWorkspace
       slug={tournament.slug}
@@ -133,7 +136,8 @@ export default async function TournamentPage({
       initialUpdatedAt={tournament.updatedAt}
       livePollIntervalSeconds={sysSettings.livePollIntervalSeconds}
       enableAutoRefreshDefault={sysSettings.enableAutoRefreshDefault}
-      siteAnnouncement={sysSettings.siteAnnouncement}
+      tickerMessages={tickerMessages}
+      tickerIntervalSeconds={sysSettings.tickerIntervalSeconds}
     />
   );
 }

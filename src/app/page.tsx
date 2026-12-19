@@ -1,11 +1,13 @@
 import Link from "next/link";
-import { Trophy, BookOpen, Megaphone, Lock } from "lucide-react";
+import { Trophy, BookOpen, Lock } from "lucide-react";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
 import { AppFooter } from "@/components/AppFooter";
+import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
 import { dbGetSystemSettings } from "@/lib/db";
 import { isSuperAdminRequest } from "@/lib/auth";
+import { resolveTickerMessages } from "@/types/tournament";
 
 export const dynamic = "force-dynamic";
 
@@ -14,15 +16,14 @@ export default async function HomePage() {
     dbGetSystemSettings(),
     isSuperAdminRequest(),
   ]);
+  const tickerMessages = resolveTickerMessages(sysSettings);
 
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
-      {sysSettings.siteAnnouncement && (
-        <div className="bg-secondary text-on-secondary px-4 py-2 text-xs font-bold text-center flex items-center justify-center gap-2">
-          <Megaphone className="w-3.5 h-3.5 shrink-0" />
-          <span>{sysSettings.siteAnnouncement}</span>
-        </div>
-      )}
+      <AnnouncementTickerBar
+        messages={tickerMessages}
+        intervalSeconds={sysSettings.tickerIntervalSeconds}
+      />
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">

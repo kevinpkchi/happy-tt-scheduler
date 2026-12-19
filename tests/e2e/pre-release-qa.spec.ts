@@ -344,16 +344,43 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await targetRow.getByRole("button", { name: "顯示密碼" }).click();
     await expect(page.getByTestId(`pwd-value-${createdSlug}`)).toHaveText("club9876");
 
-    // 4. Test system feature switches: disable Home Live Preview & change poll interval to 45s
+    // 4. Test system feature switches & top rotating ticker list management (add, reorder, interval)
     await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
     await page.getByText("首頁顯示「LIVE PREVIEW」範例賽程預覽圖").click();
     await page.getByLabel("向後端查詢頻率（秒）").fill("45");
+
+    // Clear default ticker items, add 2 custom items, reorder #2 -> #1, and set flip interval to 2s
+    const clearTickerBtn = page.getByRole("button", { name: "清空全部跑馬燈文字" });
+    if (await clearTickerBtn.isVisible()) {
+      await clearTickerBtn.click();
+    }
+    await page.getByLabel("新增跑馬燈公告文字").fill("跑馬燈第一則：週五 19:30 開打");
+    await page.getByRole("button", { name: "新增至清單" }).click();
+    await page.getByLabel("新增跑馬燈公告文字").fill("跑馬燈第二則：冠軍獎品加碼");
+    await page.getByRole("button", { name: "新增至清單" }).click();
+    // Move item #2 up to #1 to verify order management
+    await page.getByRole("button", { name: "將第 2 則上移" }).click();
+    await expect(page.getByLabel("第 1 則跑馬燈文字")).toHaveValue("跑馬燈第二則：冠軍獎品加碼");
+    await expect(page.getByLabel("第 2 則跑馬燈文字")).toHaveValue("跑馬燈第一則：週五 19:30 開打");
+    await page.getByLabel("跑馬燈翻頁秒數").fill("2");
+
     await page.getByRole("button", { name: "儲存系統功能設定" }).click();
     await expect(page.getByText(/已儲存並即時生效/)).toBeVisible();
 
-    // Verify homepage now hides LIVE PREVIEW
+    // Verify homepage now hides LIVE PREVIEW and displays rotating ticker in new order + flips automatically
     await page.goto("/");
     await expect(page.getByText("LIVE PREVIEW")).toHaveCount(0);
+    await expect(page.getByTestId("announcement-ticker-bar")).toBeVisible();
+    await expect(page.getByTestId("ticker-active-message")).toHaveText(
+      "跑馬燈第二則：冠軍獎品加碼"
+    );
+    await expect(page.getByTestId("ticker-page-indicator")).toHaveText("1/2");
+    // Wait for automatic timed flip (2s interval) to flip to page 2/2
+    await expect(page.getByTestId("ticker-active-message")).toHaveText(
+      "跑馬燈第一則：週五 19:30 開打",
+      { timeout: 6000 }
+    );
+    await expect(page.getByTestId("ticker-page-indicator")).toHaveText("2/2");
 
     // Restore Home Live Preview to ON & verify
     await page.goto("/admin");

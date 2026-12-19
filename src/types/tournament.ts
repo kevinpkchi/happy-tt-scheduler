@@ -163,6 +163,11 @@ export const TournamentConfigFileSchema = z.object({
   data: TournamentDataSchema,
 });
 
+export const DEFAULT_TICKER_MESSAGES: string[] = [
+  "歡迎使用快樂小周末賽程助手 — Friday Night Ping Pong Club Scheduler",
+  "支援名單匯入、分組循環賽自動排名，與高解析度淘汰賽況圖一鍵匯出",
+];
+
 export const SystemSettingsSchema = z.object({
   showHomeLivePreview: z.boolean().default(true),
   livePollIntervalSeconds: z.number().int().min(5).max(300).default(20),
@@ -170,6 +175,11 @@ export const SystemSettingsSchema = z.object({
   enablePublicCreation: z.boolean().default(true),
   enableOgBracketPreview: z.boolean().default(true),
   siteAnnouncement: z.string().max(240).default(""),
+  tickerMessages: z
+    .array(z.string().trim().min(1).max(240))
+    .max(30)
+    .default(DEFAULT_TICKER_MESSAGES),
+  tickerIntervalSeconds: z.number().int().min(2).max(60).default(5),
 });
 
 export type SystemSettings = z.infer<typeof SystemSettingsSchema>;
@@ -181,7 +191,20 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   enablePublicCreation: true,
   enableOgBracketPreview: true,
   siteAnnouncement: "",
+  tickerMessages: [...DEFAULT_TICKER_MESSAGES],
+  tickerIntervalSeconds: 5,
 };
+
+export function resolveTickerMessages(
+  settings: Pick<SystemSettings, "tickerMessages" | "siteAnnouncement">
+): string[] {
+  const cleaned = (settings.tickerMessages ?? [])
+    .map((m) => m.trim())
+    .filter((m) => m.length > 0);
+  if (cleaned.length > 0) return cleaned;
+  const legacy = (settings.siteAnnouncement ?? "").trim();
+  return legacy ? [legacy] : [];
+}
 
 export type GameScore = z.infer<typeof GameScoreSchema>;
 export type MatchStatus = z.infer<typeof MatchStatusSchema>;

@@ -268,6 +268,29 @@ html[data-ui-style="arena"] .arena-accent-stripe {
   );
 }
 
+/* Broadcast Top Ticker Flip-Page Transition */
+@keyframes tickerFlipIn {
+  0% {
+    opacity: 0;
+    transform: translateY(80%) rotateX(-35deg);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) rotateX(0deg);
+  }
+}
+
+.animate-ticker-flip {
+  animation: tickerFlipIn 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transform-origin: center bottom;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-ticker-flip {
+    animation: none;
+  }
+}
+
 ::-webkit-scrollbar {
   width: 7px;
   height: 7px;

@@ -24,11 +24,17 @@ import {
   Save,
   ArrowLeft,
   Radio,
+  Megaphone,
+  Plus,
+  ArrowUp,
+  ArrowDown,
+  GripVertical,
 } from "lucide-react";
 import { DEFAULT_SYSTEM_SETTINGS, SystemSettings } from "@/types/tournament";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { AppFooter } from "@/components/AppFooter";
+import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
 
 interface AdminSessionRow {
   slug: string;
@@ -86,6 +92,8 @@ export function AdminDashboard({
 
   // System settings state
   const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+  const [newTickerText, setNewTickerText] = useState("");
+  const [dragTickerIdx, setDragTickerIdx] = useState<number | null>(null);
   const [savingSettings, setSavingSettings] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
@@ -289,14 +297,83 @@ export function AdminDashboard({
     }
   };
 
+  const handleAddTickerMessage = () => {
+    const trimmed = newTickerText.trim();
+    if (!trimmed) return;
+    if (settings.tickerMessages.length >= 30) {
+      showToast(false, "跑馬燈清單最多支援 30 則公告");
+      return;
+    }
+    const nextList = [...settings.tickerMessages, trimmed];
+    setSettings({
+      ...settings,
+      tickerMessages: nextList,
+      siteAnnouncement: nextList[0] ?? "",
+    });
+    setNewTickerText("");
+  };
+
+  const handleUpdateTickerMessage = (idx: number, value: string) => {
+    const nextList = settings.tickerMessages.map((msg, i) => (i === idx ? value : msg));
+    setSettings({
+      ...settings,
+      tickerMessages: nextList,
+      siteAnnouncement: nextList[0]?.trim() ?? "",
+    });
+  };
+
+  const handleRemoveTickerMessage = (idx: number) => {
+    const nextList = settings.tickerMessages.filter((_, i) => i !== idx);
+    setSettings({
+      ...settings,
+      tickerMessages: nextList,
+      siteAnnouncement: nextList[0]?.trim() ?? "",
+    });
+  };
+
+  const handleMoveTickerMessage = (fromIdx: number, toIdx: number) => {
+    if (
+      fromIdx === toIdx ||
+      fromIdx < 0 ||
+      toIdx < 0 ||
+      fromIdx >= settings.tickerMessages.length ||
+      toIdx >= settings.tickerMessages.length
+    ) {
+      return;
+    }
+    const nextList = [...settings.tickerMessages];
+    const [moved] = nextList.splice(fromIdx, 1);
+    nextList.splice(toIdx, 0, moved);
+    setSettings({
+      ...settings,
+      tickerMessages: nextList,
+      siteAnnouncement: nextList[0]?.trim() ?? "",
+    });
+  };
+
   const handleSaveSettings = async (e: React.FormEvent) => {
     e.preventDefault();
     setSavingSettings(true);
     try {
+      const pendingNew = newTickerText.trim();
+      const rawList = pendingNew
+        ? [...settings.tickerMessages, pendingNew]
+        : settings.tickerMessages;
+      const cleanedTicker = rawList
+        .map((m) => m.trim())
+        .filter((m) => m.length > 0)
+        .slice(0, 30);
+
+      const payload: SystemSettings = {
+        ...settings,
+        tickerMessages: cleanedTicker,
+        siteAnnouncement: cleanedTicker[0] ?? "",
+      };
+
       const res = await fetch("/api/admin/settings", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ settings }),
+        body: JSON.stringify({ settings: payload }),
       });
       const json = await res.json();
       if (!res.ok) {
@@ -304,7 +381,8 @@ export function AdminDashboard({
         return;
       }
       setSettings(json.settings);
-      showToast(true, "系統功能開關與查詢頻率設定已儲存並即時生效！");
+      setNewTickerText("");
+      showToast(true, "系統功能開關、查詢頻率與跑馬燈設定已儲存並即時生效！");
     } catch {
       showToast(false, "儲存時發生網路異常");
     } finally {
@@ -1003,21 +1081,207 @@ export function AdminDashboard({
                 />
               </label>
 
-              {/* Site-wide Announcement */}
-              <div className="rounded border border-outline-variant bg-surface-container-low p-4 space-y-2">
-                <label className="block text-sm font-bold text-on-surface">
-                  全站頂部公告橫幅（選填，留空則不顯示）
-                </label>
-                <input
-                  type="text"
-                  maxLength={240}
-                  value={settings.siteAnnouncement}
-                  onChange={(e) =>
-                    setSettings({ ...settings, siteAnnouncement: e.target.value })
-                  }
-                  placeholder="例如：本週五 19:30 快樂小週末菁英賽準時報到，請攜帶球拍！"
-                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
-                />
+              {/* Top Rotating Ticker Announcement Manager */}
+              <div className="rounded border border-outline-variant bg-surface-container-low p-4 space-y-4">
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div>
+                    <div className="flex items-center gap-2 text-sm font-bold text-on-surface">
+                      <Megaphone className="w-4 h-4 text-secondary" />
+                      <span>首頁頂端跑馬燈公告清單（定時翻頁）</span>
+                    </div>
+                    <p className="text-xs text-on-surface-variant mt-0.5">
+                      可新增多則顯示文字，透過拖曳或上下按鈕調整輪播順序；清單清空並儲存後將隱藏頂端狀態欄。
+                    </p>
+                  </div>
+
+                  {/* Flip Interval Control */}
+                  <div className="flex items-center gap-1.5 shrink-0">
+                    <span className="text-xs text-on-surface-variant">翻頁間隔</span>
+                    <input
+                      type="number"
+                      aria-label="跑馬燈翻頁秒數"
+                      min={2}
+                      max={60}
+                      value={settings.tickerIntervalSeconds}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          tickerIntervalSeconds: Math.min(
+                            60,
+                            Math.max(2, Number(e.target.value) || 5)
+                          ),
+                        })
+                      }
+                      className="w-16 rounded border border-outline-variant bg-surface-container-lowest px-2 py-1 text-center font-mono font-bold text-xs text-primary"
+                    />
+                    <span className="text-xs text-on-surface-variant">秒</span>
+                  </div>
+                </div>
+
+                {/* Preset flip intervals */}
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {[3, 5, 8, 12].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() =>
+                          setSettings({ ...settings, tickerIntervalSeconds: sec })
+                        }
+                        className={`px-2 py-0.5 rounded-sm font-mono text-[11px] font-bold border ${
+                          settings.tickerIntervalSeconds === sec
+                            ? "bg-secondary text-on-secondary border-secondary"
+                            : "bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-on-surface"
+                        }`}
+                      >
+                        {sec} 秒翻頁
+                      </button>
+                    ))}
+                  </div>
+                  <span className="font-mono text-[11px] text-on-surface-variant">
+                    目前共 {settings.tickerMessages.filter((m) => m.trim()).length} / 30 則
+                  </span>
+                </div>
+
+                {/* Live Mini Preview */}
+                {settings.tickerMessages.some((m) => m.trim()) && (
+                  <div className="rounded overflow-hidden border border-outline-variant">
+                    <AnnouncementTickerBar
+                      messages={settings.tickerMessages}
+                      intervalSeconds={settings.tickerIntervalSeconds}
+                      compact
+                    />
+                  </div>
+                )}
+
+                {/* Add New Ticker Entry */}
+                <div className="flex gap-2">
+                  <input
+                    type="text"
+                    aria-label="新增跑馬燈公告文字"
+                    maxLength={240}
+                    value={newTickerText}
+                    onChange={(e) => setNewTickerText(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        handleAddTickerMessage();
+                      }
+                    }}
+                    placeholder="輸入要顯示在首頁頂端跑馬燈的文字（例如：本週五 19:30 快樂小週末菁英賽準時報到）..."
+                    className="flex-1 rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                  />
+                  <button
+                    type="button"
+                    onClick={handleAddTickerMessage}
+                    disabled={!newTickerText.trim() || settings.tickerMessages.length >= 30}
+                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-bold whitespace-nowrap disabled:opacity-45"
+                  >
+                    <Plus className="w-3.5 h-3.5" />
+                    新增至清單
+                  </button>
+                </div>
+
+                {/* Ordered Ticker Messages List */}
+                {settings.tickerMessages.length === 0 ? (
+                  <div className="rounded border border-dashed border-outline-variant bg-surface-container-lowest/60 px-4 py-5 text-center text-xs text-on-surface-variant">
+                    目前跑馬燈清單為空（儲存後首頁頂端將不顯示公告狀態欄）。
+                  </div>
+                ) : (
+                  <div className="space-y-2" data-testid="admin-ticker-list">
+                    {settings.tickerMessages.map((msg, idx) => (
+                      <div
+                        key={idx}
+                        draggable
+                        onDragStart={() => setDragTickerIdx(idx)}
+                        onDragOver={(e) => {
+                          e.preventDefault();
+                        }}
+                        onDrop={(e) => {
+                          e.preventDefault();
+                          if (dragTickerIdx !== null && dragTickerIdx !== idx) {
+                            handleMoveTickerMessage(dragTickerIdx, idx);
+                          }
+                          setDragTickerIdx(null);
+                        }}
+                        onDragEnd={() => setDragTickerIdx(null)}
+                        data-testid={`admin-ticker-item-${idx}`}
+                        className={`flex items-center gap-2 rounded border bg-surface-container-lowest px-2.5 py-2 transition-colors ${
+                          dragTickerIdx === idx
+                            ? "border-primary opacity-60"
+                            : "border-outline-variant"
+                        }`}
+                      >
+                        <span
+                          title="拖曳調整顯示順序"
+                          className="cursor-grab active:cursor-grabbing text-on-surface-variant hover:text-on-surface shrink-0"
+                        >
+                          <GripVertical className="w-4 h-4" />
+                        </span>
+                        <span className="font-mono text-[11px] font-bold text-secondary w-6 text-center shrink-0 tabular-nums">
+                          #{idx + 1}
+                        </span>
+                        <input
+                          type="text"
+                          aria-label={`第 ${idx + 1} 則跑馬燈文字`}
+                          maxLength={240}
+                          value={msg}
+                          onChange={(e) => handleUpdateTickerMessage(idx, e.target.value)}
+                          className="flex-1 min-w-0 rounded border border-outline-variant/60 bg-surface-container-low px-2.5 py-1 text-xs text-on-surface focus:outline-none focus:border-primary"
+                        />
+                        <div className="inline-flex items-center gap-1 shrink-0">
+                          <button
+                            type="button"
+                            disabled={idx === 0}
+                            onClick={() => handleMoveTickerMessage(idx, idx - 1)}
+                            aria-label={`將第 ${idx + 1} 則上移`}
+                            title="上移順位"
+                            className="p-1 rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
+                          >
+                            <ArrowUp className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={idx === settings.tickerMessages.length - 1}
+                            onClick={() => handleMoveTickerMessage(idx, idx + 1)}
+                            aria-label={`將第 ${idx + 1} 則下移`}
+                            title="下移順位"
+                            className="p-1 rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
+                          >
+                            <ArrowDown className="w-3.5 h-3.5" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveTickerMessage(idx)}
+                            aria-label={`刪除第 ${idx + 1} 則`}
+                            title="刪除此則"
+                            className="p-1 rounded border border-error/40 bg-error-container text-on-error-container hover:opacity-90"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                          </button>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {settings.tickerMessages.length > 0 && (
+                  <div className="flex justify-end">
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setSettings({
+                          ...settings,
+                          tickerMessages: [],
+                          siteAnnouncement: "",
+                        })
+                      }
+                      className="text-[11px] font-semibold text-error hover:underline"
+                    >
+                      清空全部跑馬燈文字
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
 

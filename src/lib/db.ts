@@ -476,6 +476,18 @@ export async function dbDeleteTournament(slug: string): Promise<boolean> {
 }
 
 function normalizeSystemSettings(raw: unknown): SystemSettings {
+  if (raw && typeof raw === "object") {
+    const obj = { ...(raw as Record<string, unknown>) };
+    // Backward-compatibility migration: legacy configs had only `siteAnnouncement`
+    if (obj.tickerMessages === undefined && typeof obj.siteAnnouncement === "string") {
+      const legacyText = obj.siteAnnouncement.trim();
+      if (legacyText) {
+        obj.tickerMessages = [legacyText];
+      }
+    }
+    const parsed = SystemSettingsSchema.safeParse(obj);
+    if (parsed.success) return parsed.data;
+  }
   const parsed = SystemSettingsSchema.safeParse(raw ?? {});
   return parsed.success ? parsed.data : { ...DEFAULT_SYSTEM_SETTINGS };
 }

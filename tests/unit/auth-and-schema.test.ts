@@ -18,6 +18,7 @@ import {
   formatGroupedRosterLineText,
 } from "@/lib/export-utils";
 import {
+  resolveTickerMessages,
   SystemSettingsSchema,
   TournamentConfigFileSchema,
   TournamentDataSchema,
@@ -134,16 +135,44 @@ describe("Rich Note & Schema Validation", () => {
         enablePublicCreation: true,
         enableOgBracketPreview: true,
         siteAnnouncement: "週五開打",
+        tickerMessages: ["週五開打", "請準時報到"],
+        tickerIntervalSeconds: 6,
       }).success
     ).toBe(true);
 
-    // Rejects out-of-range polling interval (<5s or >300s)
+    // Rejects out-of-range polling interval (<5s or >300s) and ticker interval (<2s or >60s)
     expect(
       SystemSettingsSchema.safeParse({ livePollIntervalSeconds: 1 }).success
     ).toBe(false);
     expect(
       SystemSettingsSchema.safeParse({ livePollIntervalSeconds: 999 }).success
     ).toBe(false);
+    expect(
+      SystemSettingsSchema.safeParse({ tickerIntervalSeconds: 1 }).success
+    ).toBe(false);
+    expect(
+      SystemSettingsSchema.safeParse({ tickerIntervalSeconds: 120 }).success
+    ).toBe(false);
+
+    // resolveTickerMessages prefers tickerMessages, falls back to legacy siteAnnouncement, or returns []
+    expect(
+      resolveTickerMessages({
+        tickerMessages: [" 第一則 ", "第二則"],
+        siteAnnouncement: "舊公告",
+      })
+    ).toEqual(["第一則", "第二則"]);
+    expect(
+      resolveTickerMessages({
+        tickerMessages: [],
+        siteAnnouncement: "舊公告相容",
+      })
+    ).toEqual(["舊公告相容"]);
+    expect(
+      resolveTickerMessages({
+        tickerMessages: [],
+        siteAnnouncement: "",
+      })
+    ).toEqual([]);
   });
 
   it("builds grouped roster export tables and LINE text accurately", () => {

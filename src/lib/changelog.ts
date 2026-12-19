@@ -156,6 +156,12 @@ export const FEATURE_CATALOG: FeatureGroup[] = [
         badge: "NEW",
       },
       {
+        title: "首頁頂端定時翻頁跑馬燈與後台順序管理",
+        description:
+          "首頁與賽事頁頂端狀態欄升級為定時翻頁跑馬燈（支援垂直翻頁動畫、懸停暫停與手動上下頁切換），並可於系統管理後台（/admin）新增、編輯、刪除及拖曳／上下鍵調整顯示順序與翻頁秒數。",
+        badge: "NEW",
+      },
+      {
         title: "LINE / Facebook 分享網址動態賽程預覽圖",
         description:
           "貼上網址到 LINE 對話或 Facebook 貼文時，自動產出 1200×630 繁體中文 PNG 預覽圖，直接顯示最新淘汰樹狀圖（或分組名單／籌備封面）與冠亞季軍摘要。",
@@ -183,6 +189,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "建立四層發布前 QA 自動化測試閘門（TypeScript 檢查、Vitest 核心邏輯與安全單元測試、正式環境建置、Playwright 全端互動介面 E2E 測試）與 GitHub Actions CI，確保全數通過才能部署上線。",
       "新增系統管理後台（/admin）：受密碼與防暴力破解保護，集中列出全部賽事 Session 並提供顯示／重設密碼、免密一鍵修改賽程、刪除賽程，以及首頁 Live Preview 開關、後端輪詢頻率（5～300 秒）與全站公告等系統功能開關。",
       "精簡首頁版面移除非必要資訊，並於選手與分組分頁新增「匯出選手分組名單」（支援 Excel 雙工作表、高解析度分組海報 PNG 與一鍵複製 LINE 分組清單）。",
+      "首頁頂端狀態欄升級為定時翻頁跑馬燈公告欄（具翻頁動畫、懸停暫停與手動切換），並於 /admin 管理後台新增跑馬燈文字清單編輯、拖曳／上下鍵調整順序與翻頁秒數設定。",
     ],
   },
   {

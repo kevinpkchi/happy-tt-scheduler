@@ -46,6 +46,7 @@ import { RoundRobinPanel } from "@/components/RoundRobinPanel";
 import { BracketPanel } from "@/components/BracketPanel";
 import { CourtDispatchPanel } from "@/components/CourtDispatchPanel";
 import { QuickScorePanel } from "@/components/QuickScorePanel";
+import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
 
 interface TournamentWorkspaceProps {
   slug: string;
@@ -55,6 +56,8 @@ interface TournamentWorkspaceProps {
   livePollIntervalSeconds?: number;
   enableAutoRefreshDefault?: boolean;
   siteAnnouncement?: string;
+  tickerMessages?: string[];
+  tickerIntervalSeconds?: number;
 }
 
 type TabKey =
@@ -75,6 +78,8 @@ export function TournamentWorkspace({
   livePollIntervalSeconds = 20,
   enableAutoRefreshDefault = true,
   siteAnnouncement = "",
+  tickerMessages,
+  tickerIntervalSeconds = 5,
 }: TournamentWorkspaceProps) {
   const [data, setData] = useState<TournamentData>(initialData);
   const [canEdit, setCanEdit] = useState<boolean>(initialCanEdit);
@@ -392,13 +397,20 @@ export function TournamentWorkspace({
     return { name, groupText, courtHint };
   }, [highlightParticipantId, data]);
 
+  const resolvedTickerMessages =
+    tickerMessages !== undefined
+      ? tickerMessages
+      : siteAnnouncement
+        ? [siteAnnouncement]
+        : [];
+
   return (
     <div className="min-h-screen flex flex-col bg-surface-container text-on-surface">
-      {siteAnnouncement && (
-        <div className="bg-secondary text-on-secondary px-4 py-1.5 text-xs font-bold text-center">
-          {siteAnnouncement}
-        </div>
-      )}
+      <AnnouncementTickerBar
+        messages={resolvedTickerMessages}
+        intervalSeconds={tickerIntervalSeconds}
+        compact
+      />
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2.5">
