@@ -37,9 +37,35 @@ const splineSansMono = Spline_Sans_Mono({
 });
 
 export const metadata: Metadata = {
+  metadataBase: new URL(
+    process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.vercel.app"
+  ),
   title: "快樂小周末賽程助手 | Happy TT Scheduler",
   description:
     "快樂小周末賽程助手（Happy TT Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高解析度賽況圖分享平台。",
+  openGraph: {
+    type: "website",
+    siteName: "快樂小周末賽程助手 | Happy TT Scheduler",
+    title: "快樂小周末賽程助手 | Happy TT Scheduler",
+    description:
+      "專為台灣桌球俱樂部與公開賽打造的競技級排程引擎，支援拖曳分組、循環名次自動排出與高解析度賽況圖分享。",
+    images: [
+      {
+        url: "/api/og",
+        width: 1200,
+        height: 630,
+        alt: "快樂小周末賽程助手 賽況圖預覽",
+        type: "image/png",
+      },
+    ],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: "快樂小周末賽程助手 | Happy TT Scheduler",
+    description:
+      "專為台灣桌球俱樂部與公開賽打造的競技級排程引擎，支援拖曳分組、循環名次自動排出與高解析度賽況圖分享。",
+    images: ["/api/og"],
+  },
 };
 
 const INIT_APPEARANCE_SCRIPT = `
