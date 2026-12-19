@@ -1,0 +1,432 @@
+"use client";
+
+import React, { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
+import {
+  Lock,
+  Upload,
+  CheckCircle2,
+  AlertCircle,
+  Zap,
+  User,
+  Users,
+} from "lucide-react";
+import { TournamentConfigFile } from "@/types/tournament";
+import { parseConfigFile } from "@/lib/export-utils";
+
+type CreationTab = "new" | "config" | "demo";
+
+export function CreateTournamentForm() {
+  const router = useRouter();
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const [tab, setTab] = useState<CreationTab>("new");
+  const [title, setTitle] = useState("");
+  const [customSlug, setCustomSlug] = useState("");
+  const [subtitle, setSubtitle] = useState("");
+  const [mode, setMode] = useState<"singles" | "doubles">("singles");
+  const [enableGroupStage, setEnableGroupStage] = useState(true); // 預設打勾
+  const [groupCount, setGroupCount] = useState(4);
+  const [groupNamingStyle, setGroupNamingStyle] = useState<"chinese" | "alpha">("chinese");
+  const [password, setPassword] = useState("");
+
+  // Config import state
+  const [importedConfig, setImportedConfig] = useState<TournamentConfigFile | null>(null);
+  const [importMode, setImportMode] = useState<"full" | "roster-only">("roster-only");
+  const [configError, setConfigError] = useState<string | null>(null);
+
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleConfigFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    setConfigError(null);
+    setImportedConfig(null);
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      const parsed = await parseConfigFile(file);
+      setImportedConfig(parsed);
+      if (!title.trim()) {
+        setTitle(parsed.data.title);
+      }
+    } catch (err) {
+      setConfigError(err instanceof Error ? err.message : "無法解析 Config 檔案");
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+
+    if (password.length < 4) {
+      setError("請設定至少 4 碼的管理者密碼，以保護賽事不被他人誤改");
+      return;
+    }
+
+    if (tab === "new" && !title.trim()) {
+      setError("請輸入賽事名稱");
+      return;
+    }
+
+    if (tab === "config" && !importedConfig) {
+      setError("請先上傳有效的 .json Config 設定檔");
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const payload =
+        tab === "demo"
+          ? {
+              useDemo: true,
+              title: title.trim() || "2026快樂小週末菁英賽成績",
+              customSlug: customSlug.trim() || undefined,
+              password,
+            }
+          : tab === "config"
+            ? {
+                importedConfig,
+                importMode,
+                title: title.trim() || importedConfig!.data.title,
+                customSlug: customSlug.trim() || undefined,
+                password,
+              }
+            : {
+                title: title.trim(),
+                customSlug: customSlug.trim() || undefined,
+                subtitle: subtitle.trim(),
+                mode,
+                enableGroupStage,
+                groupCount,
+                groupNamingStyle,
+                password,
+              };
+
+      const res = await fetch("/api/tournaments", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setError(json.error || "建立賽事失敗");
+        return;
+      }
+
+      router.push(json.url);
+    } catch {
+      setError("網路連線異常，請稍後再試");
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <div className="bg-surface-container-low border border-outline-variant rounded-lg p-6 paper-shadow">
+      {/* Architectural Horizontal Underline Tabs */}
+      <div
+        role="tablist"
+        aria-label="建立賽事方式"
+        className="flex items-center border-b border-outline-variant gap-5 mb-6"
+      >
+        {(
+          [
+            { id: "new", label: "建立全新賽事" },
+            { id: "config", label: "匯入 Config 沿用" },
+            { id: "demo", label: "一鍵體驗範例" },
+          ] as const
+        ).map((item) => {
+          const active = tab === item.id;
+          return (
+            <button
+              key={item.id}
+              role="tab"
+              type="button"
+              aria-selected={active}
+              onClick={() => {
+                setTab(item.id);
+                setError(null);
+              }}
+              className={`pb-2.5 border-b-2 text-sm font-semibold transition-colors duration-150 whitespace-nowrap ${
+                active
+                  ? "border-primary text-primary"
+                  : "border-transparent text-on-surface-variant hover:text-on-surface"
+              }`}
+            >
+              {item.label}
+            </button>
+          );
+        })}
+      </div>
+
+      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
+        {tab === "demo" && (
+          <div className="p-4 rounded bg-surface-container-low border border-outline-variant space-y-1.5">
+            <div className="text-sm font-semibold text-on-surface">
+              2026快樂小週末菁英賽（12 人完整範例）
+            </div>
+            <p className="text-[13px] text-on-surface-variant leading-relaxed">
+              已預填甲乙丙丁 4 組循環積分表、8 強由下往上單淘汰賽況與柿紅粗體{" "}
+              <span className="font-mono font-bold text-secondary">43</span> 場次備註，設定密碼後立即開啟專屬網址體驗。
+            </p>
+          </div>
+        )}
+
+        {tab === "config" && (
+          <div className="space-y-3">
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".json,application/json"
+              onChange={handleConfigFile}
+              className="hidden"
+            />
+            <div
+              onClick={() => fileRef.current?.click()}
+              className="cursor-pointer border-2 border-dashed border-outline-variant hover:border-primary rounded-md p-6 text-center bg-surface-container-low hover:bg-success-container/40 transition-colors"
+            >
+              <Upload className="w-6 h-6 mx-auto text-primary mb-2" />
+              <div className="text-sm font-semibold text-on-surface mb-1">
+                上傳先前的賽事 Config (.json)
+              </div>
+              <p className="text-xs text-on-surface-variant mb-3">
+                完整回復先前賽況，或沿用固定球友名單與分組設定開新賽事
+              </p>
+              <span className="inline-block px-4 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface">
+                選擇 Config 檔案
+              </span>
+            </div>
+
+            {configError && (
+              <div className="flex items-center gap-2 text-xs text-error bg-error-container border border-error/30 rounded px-3 py-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {configError}
+              </div>
+            )}
+
+            {importedConfig && (
+              <div className="rounded bg-success-container border border-primary/25 p-3.5 space-y-3">
+                <div className="flex items-center gap-2 text-on-success-container font-semibold text-xs">
+                  <CheckCircle2 className="w-4 h-4 text-primary" />
+                  已讀取：{importedConfig.data.title}（
+                  <span className="font-mono tabular-nums">
+                    {importedConfig.data.participants.length}
+                  </span>{" "}
+                  位選手 ／{" "}
+                  <span className="font-mono tabular-nums">
+                    {importedConfig.data.groups.length}
+                  </span>{" "}
+                  組）
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      checked={importMode === "roster-only"}
+                      onChange={() => setImportMode("roster-only")}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <div>
+                      <div className="font-semibold text-on-surface">僅沿用名單與設定</div>
+                      <div className="text-[11px] text-on-surface-variant">清空舊比分開新一屆</div>
+                    </div>
+                  </label>
+                  <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                    <input
+                      type="radio"
+                      name="importMode"
+                      checked={importMode === "full"}
+                      onChange={() => setImportMode("full")}
+                      className="mt-0.5 accent-primary"
+                    />
+                    <div>
+                      <div className="font-semibold text-on-surface">完整還原所有賽況</div>
+                      <div className="text-[11px] text-on-surface-variant">保留全部比分與備註</div>
+                    </div>
+                  </label>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* 賽事名稱 */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-on-surface">
+            賽事名稱{tab === "new" ? "" : "（選填，留空則沿用預設名稱）"}
+          </span>
+          <input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            placeholder={
+              tab === "demo"
+                ? "2026快樂小週末菁英賽成績"
+                : "例如：2026快樂小週末菁英賽"
+            }
+            className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </label>
+
+        {tab === "new" && (
+          <>
+            {/* 副標題／日期地點 */}
+            <label className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-on-surface">
+                副標題／日期地點
+              </span>
+              <input
+                type="text"
+                value={subtitle}
+                onChange={(e) => setSubtitle(e.target.value)}
+                placeholder="選填：2026.12.18 (五) 19:30 ・ 台北大安桌球館"
+                className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              />
+            </label>
+
+            {/* 項目型態 (單打 / 雙打) */}
+            <div className="flex flex-col gap-1.5">
+              <span className="text-xs font-semibold text-on-surface">項目型態</span>
+              <div className="grid grid-cols-2 gap-2">
+                <button
+                  type="button"
+                  onClick={() => setMode("singles")}
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded text-sm font-semibold transition-colors duration-150 ${
+                    mode === "singles"
+                      ? "border-2 border-primary bg-success-container text-on-success-container"
+                      : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
+                  }`}
+                >
+                  <User className="w-4 h-4" />
+                  單打賽
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setMode("doubles")}
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded text-sm font-semibold transition-colors duration-150 ${
+                    mode === "doubles"
+                      ? "border-2 border-primary bg-success-container text-on-success-container"
+                      : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
+                  }`}
+                >
+                  <Users className="w-4 h-4" />
+                  雙打賽
+                </button>
+              </div>
+            </div>
+
+            {/* 初始組數 & 組別命名 */}
+            <div className="grid grid-cols-2 gap-3">
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-on-surface">初始組數</span>
+                <select
+                  value={groupCount}
+                  onChange={(e) => setGroupCount(Number(e.target.value))}
+                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface tabular-nums focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                  {[2, 3, 4, 6, 8, 12, 16].map((n) => (
+                    <option key={n} value={n}>
+                      {n} 組
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-on-surface">組別命名</span>
+                <select
+                  value={groupNamingStyle}
+                  onChange={(e) =>
+                    setGroupNamingStyle(e.target.value as "chinese" | "alpha")
+                  }
+                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                >
+                  <option value="chinese">甲、乙、丙、丁…</option>
+                  <option value="alpha">A、B、C、D…</option>
+                </select>
+              </label>
+            </div>
+
+            {/* Checked Checkbox: 自動排出甲冠、甲亞等 */}
+            <label className="flex items-start gap-2.5 p-3 rounded bg-surface-container-low border border-outline-variant cursor-pointer">
+              <input
+                type="checkbox"
+                checked={enableGroupStage}
+                onChange={(e) => setEnableGroupStage(e.target.checked)}
+                className="mt-0.5 w-4 h-4 rounded-sm border-outline accent-primary"
+              />
+              <span className="text-[13px] text-on-surface leading-snug">
+                自動排出甲冠、甲亞等名次標籤（啟用分組循環賽）
+              </span>
+            </label>
+          </>
+        )}
+
+        {/* 自訂短網址代號（選填） */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-on-surface">
+            自訂短網址代號（選填，留空將自動產生 6 碼短網址）
+          </span>
+          <div className="flex items-center rounded border border-outline-variant bg-surface-container-lowest overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
+            <span className="px-3 py-2 bg-surface-container text-on-surface-variant font-mono text-xs border-r border-outline-variant select-none">
+              /t/
+            </span>
+            <input
+              type="text"
+              value={customSlug}
+              onChange={(e) => setCustomSlug(e.target.value)}
+              placeholder="例如：0420 或 spring（英數與連字號）"
+              className="flex-1 bg-transparent px-3 py-2 font-mono text-xs text-on-surface placeholder:text-outline focus:outline-none"
+            />
+          </div>
+        </label>
+
+        {/* 管理者編輯密碼 */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-on-surface">管理者編輯密碼</span>
+          <div className="relative flex items-center">
+            <Lock className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+            <input
+              type="password"
+              required
+              minLength={4}
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="設定後僅限密碼持有者修改賽程（至少 4 碼）"
+              className="w-full rounded border border-outline-variant bg-surface-container-lowest pl-9 pr-3.5 py-2 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            />
+          </div>
+          <span className="text-xs text-on-surface-variant leading-relaxed">
+            內建伺服器端 scrypt 加鹽雜湊與防暴力破解鎖定機制，球友僅可檢視分享網址。
+          </span>
+        </label>
+
+        {error && (
+          <div className="flex items-center gap-2 rounded bg-error-container border border-error/30 px-3 py-2 text-xs font-semibold text-on-error-container">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            {error}
+          </div>
+        )}
+
+        {/* Primary CTA */}
+        <button
+          type="submit"
+          disabled={submitting}
+          className="w-full mt-1 inline-flex items-center justify-center gap-2 px-5 py-3 min-h-11 rounded bg-primary text-on-primary hover:bg-primary-container text-sm font-bold tracking-wide transition-colors duration-100 disabled:opacity-50"
+        >
+          <Zap className="w-4 h-4" />
+          <span>
+            {submitting
+              ? "正在建立雲端獨立網址..."
+              : tab === "demo"
+                ? "建立範例賽事並立即體驗"
+                : tab === "config"
+                  ? "從 Config 建立獨立賽事網址"
+                  : "建立賽事並產生獨立網址"}
+          </span>
+        </button>
+      </form>
+    </div>
+  );
+}

@@ -1,0 +1,144 @@
+import { NextResponse } from "next/server";
+import { z } from "zod";
+import { dbCreateTournament, dbGetTournament } from "@/lib/db";
+import {
+  generateTournamentSlug,
+  getEditCookieName,
+  hashPassword,
+  sanitizeCustomSlug,
+  signEditToken,
+} from "@/lib/auth";
+import {
+  createBlankTournamentData,
+  createEmptyBracket,
+  syncRoundRobinMatches,
+} from "@/lib/tournament-engine";
+import { createDemoTournamentData } from "@/lib/demo-data";
+import { TournamentConfigFileSchema, TournamentData } from "@/types/tournament";
+
+const CreateTournamentRequestSchema = z.object({
+  title: z.string().min(1, "請輸入賽事名稱").max(120).optional(),
+  customSlug: z.string().max(40).optional(),
+  password: z.string().min(4, "管理者密碼至少需 4 個字元").max(128),
+  mode: z.enum(["singles", "doubles"]).optional(),
+  enableGroupStage: z.boolean().optional(),
+  groupCount: z.number().int().min(2).max(16).optional(),
+  groupNamingStyle: z.enum(["chinese", "alpha", "custom"]).optional(),
+  subtitle: z.string().max(160).optional(),
+  useDemo: z.boolean().optional(),
+  importedConfig: TournamentConfigFileSchema.optional(),
+  importMode: z.enum(["full", "roster-only"]).optional(),
+});
+
+export async function POST(req: Request) {
+  try {
+    const body = await req.json();
+    const parsed = CreateTournamentRequestSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "參數驗證失敗" },
+        { status: 400 }
+      );
+    }
+
+    const input = parsed.data;
+    let tournamentData: TournamentData;
+
+    if (input.useDemo) {
+      tournamentData = createDemoTournamentData();
+      if (input.title?.trim()) {
+        tournamentData.title = input.title.trim();
+        tournamentData.display.watermark = input.title.trim();
+      }
+    } else if (input.importedConfig) {
+      const base = structuredClone(input.importedConfig.data);
+      if (input.title?.trim()) {
+        base.title = input.title.trim();
+        base.display.watermark = input.title.trim();
+      }
+      if (input.importMode === "roster-only") {
+        // Keep participants, groups, settings, display; reset all match scores and brackets
+        base.groups = base.groups.map((g) => ({ ...g, manualOrder: undefined }));
+        base.roundRobinMatches = syncRoundRobinMatches(base.groups, []);
+        base.brackets.main = createEmptyBracket(
+          "main",
+          base.brackets.main.title || "決賽單淘汰賽程",
+          base.brackets.main.size,
+          base.brackets.main.hasThirdPlacePlayoff
+        );
+        if (base.brackets.consolation) {
+          base.brackets.consolation = createEmptyBracket(
+            "consolation",
+            base.brackets.consolation.title || "安慰賽（乙組決賽）",
+            base.brackets.consolation.size,
+            base.brackets.consolation.hasThirdPlacePlayoff
+          );
+        }
+      }
+      tournamentData = base;
+    } else {
+      if (!input.title?.trim()) {
+        return NextResponse.json({ error: "請輸入賽事名稱" }, { status: 400 });
+      }
+      tournamentData = createBlankTournamentData({
+        title: input.title,
+        mode: input.mode ?? "singles",
+        enableGroupStage: input.enableGroupStage ?? true,
+        groupCount: input.groupCount ?? 4,
+        groupNamingStyle: input.groupNamingStyle ?? "chinese",
+        subtitle: input.subtitle,
+      });
+    }
+
+    // Use custom short slug if provided, otherwise generate a clean 6-char short slug
+    const requestedSlug = sanitizeCustomSlug(input.customSlug);
+    let slug = requestedSlug || generateTournamentSlug();
+    if (requestedSlug) {
+      const existing = await dbGetTournament(requestedSlug);
+      if (existing) {
+        return NextResponse.json(
+          { error: `短網址代號「${requestedSlug}」已被使用，請換一個代號或留空自動產生` },
+          { status: 409 }
+        );
+      }
+    } else {
+      for (let i = 0; i < 6; i++) {
+        const existing = await dbGetTournament(slug);
+        if (!existing) break;
+        slug = generateTournamentSlug();
+      }
+    }
+
+    const passwordHash = hashPassword(input.password);
+    const created = await dbCreateTournament({
+      slug,
+      title: tournamentData.title,
+      passwordHash,
+      data: tournamentData,
+    });
+
+    const token = signEditToken(created.slug, created.passwordHash);
+    const res = NextResponse.json(
+      {
+        slug: created.slug,
+        title: created.title,
+        url: `/t/${created.slug}`,
+      },
+      { status: 201 }
+    );
+
+    res.cookies.set(getEditCookieName(created.slug), token, {
+      httpOnly: true,
+      sameSite: "lax",
+      secure: process.env.NODE_ENV === "production",
+      path: "/",
+      maxAge: 60 * 60 * 24,
+    });
+
+    return res;
+  } catch (err) {
+    console.error("POST /api/tournaments error:", err);
+    const msg = err instanceof Error ? err.message : "建立賽事時發生錯誤";
+    return NextResponse.json({ error: msg }, { status: 500 });
+  }
+}

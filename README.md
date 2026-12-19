@@ -1,36 +1,24 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# 快樂小周末賽程助手（Happy TT Scheduler）
 
-## Getting Started
+專業桌球賽事編排、視覺化拖曳分組、循環積分矩陣、現代化賽況圖匯出與雲端分享平台。
 
-First, run the development server:
+- **線上正式網址**：https://happytt.vercel.app
+- **超短分享網址**：https://is.gd/happytt
+- **著作權**：Developed by K Chi
+
+## 核心功能
+
+- **獨立短網址與雲端同步**：自動產生 6 碼短網址（如 `/t/k7m2p9`）或自訂短代號（如 `/t/0420`），公開檢視免登入，同網址輸入密碼即進入編輯模式。
+- **管理者密碼保護與防暴力破解**：伺服器端 `scrypt` 加鹽雜湊、`HttpOnly` HMAC 簽章 Cookie、漸進式防暴力破解鎖定機制。
+- **Config 設定檔匯出／還原／沿用**：每個賽事 Session 皆可匯出 `.json` 備份，支援還原覆寫或沿用名單快速開新賽。
+- **單打／雙打與多元名單匯入**：支援上傳 Excel (`.xlsx`) / CSV（含範本下載）與 LINE 接龍純文字貼上。
+- **視覺化拖曳分組與智慧抽籤**：跨組拖曳、鎖定選手、一鍵隨機抽籤與種子／積分蛇形平衡分組。
+- **分組循環賽自動排名（預設啟用可切換）**：交叉計分矩陣自動依桌球規則排出「甲冠、甲亞…」，一鍵錯位帶入決賽淘汰圖與安慰賽。
+- **每場富文本備註與雙視覺主題**：每場對戰可加入多格式備註（粗體、斜體、底線、字級大小與顏色），全站支援「競技動感（Dark/Light）」與「宣紙手札」雙 UI 風格及 8 套高清賽況圖配色，一鍵匯出 3x PNG / JPG / PDF。
+
+## 本機開發
 
 ```bash
+npm install
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
-
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
-
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
-
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
-
-## Learn More
-
-To learn more about Next.js, take a look at the following resources:
-
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
-
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.

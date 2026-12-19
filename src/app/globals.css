@@ -1,26 +1,287 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ============================================================================
+   DUAL-STYLE + DARK/LIGHT SEMANTIC DESIGN TOKENS
+   1. arena + dark  (Default: Stitch Kinetic Arena — WTT / F1 Broadcast Dark)
+   2. arena + light (Stitch Kinetic Arena — High-Contrast Stadium Light)
+   3. washi + light (Preserved: Stitch Washi Paper + Court Pine Light)
+   4. washi + dark  (Preserved: Washi Sumi Pine Dark)
+   ============================================================================ */
+
+:root,
+html[data-ui-style="arena"][data-mode="dark"] {
+  color-scheme: dark;
+
+  --tok-primary: #d91e36;
+  --tok-on-primary: #ffffff;
+  --tok-primary-container: #b10024;
+  --tok-on-primary-container: #fff1f0;
+
+  --tok-secondary: #f59e0b;
+  --tok-on-secondary: #1f1200;
+  --tok-secondary-container: #382106;
+  --tok-on-secondary-container: #fde68a;
+
+  --tok-tertiary: #2dd4bf;
+  --tok-on-tertiary: #002824;
+  --tok-tertiary-container: #063834;
+  --tok-on-tertiary-container: #99f6e4;
+
+  --tok-error: #f87171;
+  --tok-on-error: #450a0a;
+  --tok-error-container: #4c1118;
+  --tok-on-error-container: #fecdd3;
+
+  --tok-surface: #031427;
+  --tok-surface-container-lowest: #07192e;
+  --tok-surface-container-low: #0b1e35;
+  --tok-surface-container: #10243d;
+  --tok-surface-container-high: #19304d;
+  --tok-surface-container-highest: #233c5d;
+
+  --tok-on-surface: #eef5ff;
+  --tok-on-surface-variant: #9ab3cf;
+  --tok-surface-variant: #16304c;
+
+  --tok-outline: #587596;
+  --tok-outline-variant: #253c59;
+
+  --tok-success: #14b8a6;
+  --tok-on-success: #042f2e;
+  --tok-success-container: #083333;
+  --tok-on-success-container: #99f6e4;
+
+  --tok-display-font: var(--font-schibsted-grotesk), var(--font-noto-sans-tc), "Microsoft JhengHei", system-ui, sans-serif;
+  --tok-shadow: 0 4px 18px rgba(0, 5, 14, 0.45);
+}
+
+html[data-ui-style="arena"][data-mode="light"] {
+  color-scheme: light;
+
+  --tok-primary: #c8102e;
+  --tok-on-primary: #ffffff;
+  --tok-primary-container: #9f0b23;
+  --tok-on-primary-container: #fff1f2;
+
+  --tok-secondary: #b45309;
+  --tok-on-secondary: #ffffff;
+  --tok-secondary-container: #fef3c7;
+  --tok-on-secondary-container: #78350f;
+
+  --tok-tertiary: #006b62;
+  --tok-on-tertiary: #ffffff;
+  --tok-tertiary-container: #ccfbf1;
+  --tok-on-tertiary-container: #004640;
+
+  --tok-error: #bf0715;
+  --tok-on-error: #ffffff;
+  --tok-error-container: #ffe4e6;
+  --tok-on-error-container: #881337;
+
+  --tok-surface: #f4f7fc;
+  --tok-surface-container-lowest: #ffffff;
+  --tok-surface-container-low: #ebf1fa;
+  --tok-surface-container: #e2eaf6;
+  --tok-surface-container-high: #d5e1f2;
+  --tok-surface-container-highest: #c7d6ec;
+
+  --tok-on-surface: #0b1c30;
+  --tok-on-surface-variant: #445972;
+  --tok-surface-variant: #dbe6f5;
+
+  --tok-outline: #6c829d;
+  --tok-outline-variant: #c2d1e4;
+
+  --tok-success: #006b62;
+  --tok-on-success: #ffffff;
+  --tok-success-container: #d8f5f0;
+  --tok-on-success-container: #004740;
+
+  --tok-display-font: var(--font-schibsted-grotesk), var(--font-noto-sans-tc), "Microsoft JhengHei", system-ui, sans-serif;
+  --tok-shadow: 0 2px 10px rgba(11, 28, 48, 0.08);
+}
+
+html[data-ui-style="washi"][data-mode="light"] {
+  color-scheme: light;
+
+  --tok-primary: #003528;
+  --tok-on-primary: #ffffff;
+  --tok-primary-container: #144d3d;
+  --tok-on-primary-container: #c4fde6;
+
+  --tok-secondary: #b02e0a;
+  --tok-on-secondary: #ffffff;
+  --tok-secondary-container: #ffede9;
+  --tok-on-secondary-container: #611200;
+
+  --tok-tertiary: #604100;
+  --tok-on-tertiary: #ffffff;
+  --tok-tertiary-container: #ffeeda;
+  --tok-on-tertiary-container: #432c00;
+
+  --tok-error: #ba1a1a;
+  --tok-on-error: #ffffff;
+  --tok-error-container: #ffdad6;
+  --tok-on-error-container: #93000a;
+
+  --tok-surface: #fcf9f2;
+  --tok-surface-container-lowest: #ffffff;
+  --tok-surface-container-low: #f6f3ec;
+  --tok-surface-container: #f0eee7;
+  --tok-surface-container-high: #ebe8e1;
+  --tok-surface-container-highest: #e5e2db;
+
+  --tok-on-surface: #1c1c18;
+  --tok-on-surface-variant: #404945;
+  --tok-surface-variant: #dce5df;
+
+  --tok-outline: #707974;
+  --tok-outline-variant: #c0c9c3;
+
+  --tok-success: #144d3d;
+  --tok-on-success: #ffffff;
+  --tok-success-container: #eaf3ed;
+  --tok-on-success-container: #003528;
+
+  --tok-display-font: var(--font-noto-serif-tc), "PMingLiU", Georgia, serif;
+  --tok-shadow: 0 2px 8px rgba(28, 28, 24, 0.06);
+}
+
+html[data-ui-style="washi"][data-mode="dark"] {
+  color-scheme: dark;
+
+  --tok-primary: #1f7a60;
+  --tok-on-primary: #ffffff;
+  --tok-primary-container: #145945;
+  --tok-on-primary-container: #d2f7ea;
+
+  --tok-secondary: #e05a33;
+  --tok-on-secondary: #ffffff;
+  --tok-secondary-container: #3d1b11;
+  --tok-on-secondary-container: #ffd4c6;
+
+  --tok-tertiary: #d4a359;
+  --tok-on-tertiary: #231700;
+  --tok-tertiary-container: #352711;
+  --tok-on-tertiary-container: #f7dfc0;
+
+  --tok-error: #f87171;
+  --tok-on-error: #450a0a;
+  --tok-error-container: #4a1515;
+  --tok-on-error-container: #fecaca;
+
+  --tok-surface: #111815;
+  --tok-surface-container-lowest: #161f1b;
+  --tok-surface-container-low: #1b2621;
+  --tok-surface-container: #202d27;
+  --tok-surface-container-high: #283730;
+  --tok-surface-container-highest: #31423a;
+
+  --tok-on-surface: #f0ece1;
+  --tok-on-surface-variant: #a9b5ae;
+  --tok-surface-variant: #25362e;
+
+  --tok-outline: #6c7d74;
+  --tok-outline-variant: #314239;
+
+  --tok-success: #2a9173;
+  --tok-on-success: #05261c;
+  --tok-success-container: #15362b;
+  --tok-on-success-container: #b5ebd8;
+
+  --tok-display-font: var(--font-noto-serif-tc), "PMingLiU", Georgia, serif;
+  --tok-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
 }
 
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
-}
+  --color-primary: var(--tok-primary);
+  --color-on-primary: var(--tok-on-primary);
+  --color-primary-container: var(--tok-primary-container);
+  --color-on-primary-container: var(--tok-on-primary-container);
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+  --color-secondary: var(--tok-secondary);
+  --color-on-secondary: var(--tok-on-secondary);
+  --color-secondary-container: var(--tok-secondary-container);
+  --color-on-secondary-container: var(--tok-on-secondary-container);
+
+  --color-tertiary: var(--tok-tertiary);
+  --color-on-tertiary: var(--tok-on-tertiary);
+  --color-tertiary-container: var(--tok-tertiary-container);
+  --color-on-tertiary-container: var(--tok-on-tertiary-container);
+
+  --color-error: var(--tok-error);
+  --color-on-error: var(--tok-on-error);
+  --color-error-container: var(--tok-error-container);
+  --color-on-error-container: var(--tok-on-error-container);
+
+  --color-surface: var(--tok-surface);
+  --color-surface-container-lowest: var(--tok-surface-container-lowest);
+  --color-surface-container-low: var(--tok-surface-container-low);
+  --color-surface-container: var(--tok-surface-container);
+  --color-surface-container-high: var(--tok-surface-container-high);
+  --color-surface-container-highest: var(--tok-surface-container-highest);
+
+  --color-on-surface: var(--tok-on-surface);
+  --color-on-surface-variant: var(--tok-on-surface-variant);
+  --color-surface-variant: var(--tok-surface-variant);
+
+  --color-outline: var(--tok-outline);
+  --color-outline-variant: var(--tok-outline-variant);
+
+  --color-success: var(--tok-success);
+  --color-on-success: var(--tok-on-success);
+  --color-success-container: var(--tok-success-container);
+  --color-on-success-container: var(--tok-on-success-container);
+
+  --font-sans: var(--font-noto-sans-tc), "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  --font-display: var(--tok-display-font);
+  --font-serif: var(--font-noto-serif-tc), "PMingLiU", Georgia, serif;
+  --font-mono: var(--font-spline-sans-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background-color: var(--tok-surface);
+  color: var(--tok-on-surface);
+  font-family: var(--font-noto-sans-tc), "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+}
+
+.font-display {
+  font-family: var(--tok-display-font);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.paper-shadow {
+  box-shadow: var(--tok-shadow);
+}
+
+/* Kinetic Arena subtle diagonal stadium stripe accent (only visible in arena style) */
+html[data-ui-style="arena"] .arena-accent-stripe {
+  background-image: repeating-linear-gradient(
+    -55deg,
+    transparent,
+    transparent 10px,
+    rgba(217, 30, 54, 0.14) 10px,
+    rgba(217, 30, 54, 0.14) 12px
+  );
+}
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: var(--tok-outline-variant);
+  border-radius: 4px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--tok-outline);
 }
