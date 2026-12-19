@@ -26,6 +26,7 @@ interface BracketSvgProps {
   mode: MatchMode;
   display: TournamentDisplaySettings;
   canEdit: boolean;
+  highlightParticipantId?: string | null;
   onSelectMatch?: (match: BracketMatch) => void;
 }
 
@@ -84,6 +85,7 @@ export function BracketSvg({
   mode,
   display,
   canEdit,
+  highlightParticipantId,
   onSelectMatch,
 }: BracketSvgProps) {
   const theme = BRACKET_THEMES[display.theme] ?? BRACKET_THEMES["arena-crimson"];
@@ -705,12 +707,29 @@ export function BracketSvg({
                 ? 12.5
                 : 10.5;
 
+          const isHighlighted = Boolean(
+            highlightParticipantId && slot.participantId === highlightParticipantId
+          );
+
           return (
             <g
               key={`${match.id}_s${slotNum}`}
               onClick={canEdit ? () => onSelectMatch?.(match) : undefined}
               className={canEdit ? "cursor-pointer" : undefined}
             >
+              {isHighlighted && (
+                <rect
+                  data-export-hide="true"
+                  x={cx - cardWidth / 2 - 4}
+                  y={leafAnchorY}
+                  width={cardWidth + 8}
+                  height={cardHeight + 8}
+                  rx={8}
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth={3.2}
+                />
+              )}
               <rect
                 x={cx - cardWidth / 2}
                 y={leafAnchorY + 4}
@@ -1067,6 +1086,21 @@ export function BracketSvg({
             onClick={canEdit ? () => onSelectMatch?.(m) : undefined}
             className={canEdit ? "cursor-pointer" : undefined}
           >
+            {highlightParticipantId &&
+              (m.slot1.participantId === highlightParticipantId ||
+                m.slot2.participantId === highlightParticipantId) && (
+                <rect
+                  data-export-hide="true"
+                  x={x - 4}
+                  y={y - 4}
+                  width={colWidth + 8}
+                  height={matchBoxH + 8}
+                  rx={8}
+                  fill="none"
+                  stroke="#38bdf8"
+                  strokeWidth={3}
+                />
+              )}
             <rect
               x={x}
               y={y}

@@ -60,6 +60,28 @@ export async function PUT(
     }
 
     const body = await req.json();
+    const baseUpdatedAt =
+      typeof body?.baseUpdatedAt === "string" ? body.baseUpdatedAt : undefined;
+    const forceOverwrite = Boolean(body?.forceOverwrite);
+
+    // Optimistic concurrency protection when two organizers edit simultaneously
+    if (
+      baseUpdatedAt &&
+      !forceOverwrite &&
+      tournament.updatedAt &&
+      tournament.updatedAt !== baseUpdatedAt
+    ) {
+      return NextResponse.json(
+        {
+          error: "其他裝置剛剛更新了賽程資料，為避免覆蓋對方進度，請選擇合併或載入最新版本。",
+          code: "CONFLICT",
+          serverUpdatedAt: tournament.updatedAt,
+          serverData: tournament.data,
+        },
+        { status: 409 }
+      );
+    }
+
     const parsed = TournamentDataSchema.safeParse(body?.data ?? body);
     if (!parsed.success) {
       return NextResponse.json(

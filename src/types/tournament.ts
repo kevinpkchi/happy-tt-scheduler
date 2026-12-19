@@ -31,6 +31,18 @@ export const GroupSchema = z.object({
   manualOrder: z.array(z.string()).optional(),
 });
 
+export const GameScoreSchema = z.object({
+  p1: z.number().int().min(0).max(99),
+  p2: z.number().int().min(0).max(99),
+});
+
+export const MatchStatusSchema = z.enum([
+  "pending",
+  "on_deck",
+  "in_progress",
+  "completed",
+]);
+
 export const RoundRobinMatchSchema = z.object({
   id: z.string().min(1),
   groupId: z.string().min(1),
@@ -39,6 +51,9 @@ export const RoundRobinMatchSchema = z.object({
   score1: z.number().int().min(0).max(99).nullable(),
   score2: z.number().int().min(0).max(99).nullable(),
   winnerId: z.string().nullable(),
+  gameScores: z.array(GameScoreSchema).max(11).optional(),
+  court: z.string().max(24).optional(),
+  matchStatus: MatchStatusSchema.optional(),
   note: RichNoteSchema.optional(),
 });
 
@@ -51,15 +66,19 @@ export const BracketSlotSchema = z.object({
 
 export const BracketMatchSchema = z.object({
   id: z.string().min(1),
-  round: z.number().int().min(0).max(10),
+  round: z.number().int().min(0).max(12),
   position: z.number().int().min(0).max(64),
   slot1: BracketSlotSchema,
   slot2: BracketSlotSchema,
   score1: z.number().int().min(0).max(99).nullable(),
   score2: z.number().int().min(0).max(99).nullable(),
   winnerSlot: z.union([z.literal(1), z.literal(2)]).nullable(),
+  gameScores: z.array(GameScoreSchema).max(11).optional(),
+  court: z.string().max(24).optional(),
+  matchStatus: MatchStatusSchema.optional(),
   note: RichNoteSchema.optional(),
   isThirdPlaceMatch: z.boolean().optional(),
+  bracketSide: z.enum(["winners", "losers", "grand-final"]).optional(),
 });
 
 export const BracketSizeSchema = z.union([
@@ -70,13 +89,23 @@ export const BracketSizeSchema = z.union([
   z.literal(64),
 ]);
 
+export const BracketFormatSchema = z.enum([
+  "single-elimination",
+  "double-elimination",
+]);
+
 export const BracketConfigSchema = z.object({
   id: z.string().min(1),
   title: z.string().max(100),
   size: BracketSizeSchema,
+  format: BracketFormatSchema.optional(),
+  rankStart: z.number().int().min(1).max(32).optional(),
+  rankCount: z.number().int().min(1).max(16).optional(),
   matches: z.array(BracketMatchSchema),
   thirdPlaceMatch: BracketMatchSchema.nullable().optional(),
   hasThirdPlacePlayoff: z.boolean(),
+  losersMatches: z.array(BracketMatchSchema).optional(),
+  grandFinalMatch: BracketMatchSchema.nullable().optional(),
 });
 
 export const ThemeIdSchema = z.enum([
@@ -109,6 +138,7 @@ export const TournamentSettingsSchema = z.object({
   advancePerGroup: z.number().int().min(1).max(8),
   bestOf: z.union([z.literal(3), z.literal(5), z.literal(7)]),
   groupNamingStyle: z.enum(["chinese", "alpha", "custom"]),
+  courtCount: z.number().int().min(1).max(24).optional(),
 });
 
 export const TournamentDataSchema = z.object({
@@ -122,6 +152,7 @@ export const TournamentDataSchema = z.object({
   brackets: z.object({
     main: BracketConfigSchema,
     consolation: BracketConfigSchema.nullable().optional(),
+    extra: z.array(BracketConfigSchema).max(8).optional(),
   }),
 });
 
@@ -132,6 +163,9 @@ export const TournamentConfigFileSchema = z.object({
   data: TournamentDataSchema,
 });
 
+export type GameScore = z.infer<typeof GameScoreSchema>;
+export type MatchStatus = z.infer<typeof MatchStatusSchema>;
+export type BracketFormat = z.infer<typeof BracketFormatSchema>;
 export type RichTextSpan = z.infer<typeof RichTextSpanSchema>;
 export type RichNote = z.infer<typeof RichNoteSchema>;
 export type Participant = z.infer<typeof ParticipantSchema>;
@@ -159,6 +193,10 @@ export interface GroupStandingRow {
   gamesWon: number;
   gamesLost: number;
   gameDiff: number;
+  pointsWon: number;
+  pointsLost: number;
+  pointDiff: number;
+  pointRatio: number | null;
 }
 
 export interface BracketRankingSummary {

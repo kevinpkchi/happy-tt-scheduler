@@ -11,8 +11,13 @@ import {
   MessageSquareText,
   CheckCircle2,
   AlertCircle,
+  Download,
+  Printer,
+  Plus,
+  Trash2,
 } from "lucide-react";
 import {
+  GameScore,
   Participant,
   RichNote,
   RoundRobinMatch,
@@ -23,13 +28,19 @@ import {
   formatParticipantName,
   seedBracketFromGroups,
   syncRoundRobinMatches,
+  tallyGameScores,
 } from "@/lib/tournament-engine";
+import {
+  exportRoundRobinToPng,
+  printRoundRobinSheets,
+} from "@/lib/round-robin-export";
 import { noteHasContent, noteToPlainText } from "@/lib/rich-note";
 import { RichNoteEditor } from "@/components/RichNoteEditor";
 
 interface RoundRobinPanelProps {
   data: TournamentData;
   canEdit: boolean;
+  highlightParticipantId?: string | null;
   onChange: (next: TournamentData) => void;
   onJumpToBracket: () => void;
 }
@@ -37,12 +48,15 @@ interface RoundRobinPanelProps {
 export function RoundRobinPanel({
   data,
   canEdit,
+  highlightParticipantId,
   onChange,
   onJumpToBracket,
 }: RoundRobinPanelProps) {
   const [editingMatchId, setEditingMatchId] = useState<string | null>(null);
   const [draftS1, setDraftS1] = useState<string>("");
   const [draftS2, setDraftS2] = useState<string>("");
+  const [draftGameScores, setDraftGameScores] = useState<GameScore[]>([]);
+  const [draftCourt, setDraftCourt] = useState<string>("");
   const [draftNote, setDraftNote] = useState<RichNote | undefined>(undefined);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -66,23 +80,34 @@ export function RoundRobinPanel({
     setEditingMatchId(match.id);
     setDraftS1(match.score1 !== null ? String(match.score1) : "");
     setDraftS2(match.score2 !== null ? String(match.score2) : "");
+    setDraftGameScores(
+      match.gameScores ? match.gameScores.map((g) => ({ ...g })) : []
+    );
+    setDraftCourt(match.court ?? "");
     setDraftNote(match.note ? structuredClone(match.note) : { spans: [] });
   };
 
   const saveMatchEdit = (overrideS1?: number | null, overrideS2?: number | null) => {
     if (!editingMatch || !canEdit) return;
+    const validGames = draftGameScores.filter((g) => g.p1 > 0 || g.p2 > 0);
+    const tallied = overrideS1 === undefined && overrideS2 === undefined ? tallyGameScores(validGames) : null;
+
     const s1 =
       overrideS1 !== undefined
         ? overrideS1
-        : draftS1.trim() === ""
-          ? null
-          : Math.max(0, parseInt(draftS1, 10) || 0);
+        : tallied
+          ? tallied.score1
+          : draftS1.trim() === ""
+            ? null
+            : Math.max(0, parseInt(draftS1, 10) || 0);
     const s2 =
       overrideS2 !== undefined
         ? overrideS2
-        : draftS2.trim() === ""
-          ? null
-          : Math.max(0, parseInt(draftS2, 10) || 0);
+        : tallied
+          ? tallied.score2
+          : draftS2.trim() === ""
+            ? null
+            : Math.max(0, parseInt(draftS2, 10) || 0);
 
     let winnerId: string | null = null;
     if (s1 !== null && s2 !== null && s1 !== s2) {
@@ -96,6 +121,14 @@ export function RoundRobinPanel({
             score1: s1,
             score2: s2,
             winnerId,
+            gameScores:
+              overrideS1 === null && overrideS2 === null
+                ? undefined
+                : validGames.length > 0
+                  ? validGames
+                  : undefined,
+            court: draftCourt.trim() || undefined,
+            matchStatus: winnerId ? ("completed" as const) : m.matchStatus,
             note: draftNote && noteHasContent(draftNote) ? draftNote : undefined,
           }
         : m
@@ -135,6 +168,17 @@ export function RoundRobinPanel({
 
   const handleSeedToBracket = () => {
     if (!canEdit) return;
+    const hasExistingKnockoutScores = data.brackets.main.matches.some(
+      (m) => m.winnerSlot !== null
+    );
+    if (
+      hasExistingKnockoutScores &&
+      !window.confirm(
+        "決賽淘汰圖目前已有比分紀錄，重新從分組名次帶入會重置決賽籤表（可按上方「復原」還原）。確定要更新嗎？"
+      )
+    ) {
+      return;
+    }
     const mainBracket = seedBracketFromGroups({
       bracketId: "main",
       title: data.brackets.main.title || "決賽單淘汰賽程",
@@ -160,12 +204,29 @@ export function RoundRobinPanel({
         })
       : null;
 
+    // Also re-seed any custom extra tiered brackets that define rankStart
+    const extra = (data.brackets.extra ?? []).map((eb) =>
+      eb.rankStart
+        ? seedBracketFromGroups({
+            bracketId: eb.id,
+            title: eb.title,
+            groups: data.groups,
+            roundRobinMatches: syncedMatches,
+            rankStart: eb.rankStart,
+            rankCount: eb.rankCount ?? data.settings.advancePerGroup,
+            hasThirdPlacePlayoff: eb.hasThirdPlacePlayoff,
+            includeGroupLabels: data.settings.enableGroupStage,
+          })
+        : eb
+    );
+
     onChange({
       ...data,
       roundRobinMatches: syncedMatches,
       brackets: {
         main: mainBracket,
         consolation,
+        extra,
       },
     });
     setNotice("已依最新各組名次（甲冠、甲亞…）智慧錯位帶入決賽淘汰賽程圖！");
@@ -245,8 +306,35 @@ export function RoundRobinPanel({
             第一階段：分組循環賽記分與自動排名
           </h2>
           <p className="text-xs text-on-surface-variant mt-0.5">
-            點擊交叉對戰表格輸入局數比數與備註，系統自動依勝場 → 勝負關係 → 局數差排出「甲冠、甲亞、乙冠…」。
+            點擊交叉對戰表格輸入局數、各局小分與備註，系統自動依勝場 → 互咬局數比 → 互咬小分率排出「甲冠、甲亞…」。
           </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <button
+            type="button"
+            onClick={() => void exportRoundRobinToPng(data)}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+          >
+            <Download className="w-3.5 h-3.5 text-primary" />
+            匯出積分圖 PNG
+          </button>
+          <button
+            type="button"
+            onClick={() => printRoundRobinSheets(data, "blank")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5 text-secondary" />
+            列印空白 A4 記分單
+          </button>
+          <button
+            type="button"
+            onClick={() => printRoundRobinSheets(data, "filled")}
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+          >
+            <Printer className="w-3.5 h-3.5 text-tertiary" />
+            列印戰報單
+          </button>
         </div>
 
         {canEdit && (
@@ -508,13 +596,19 @@ export function RoundRobinPanel({
                       {standings.map((row, idx) => {
                         const p = participantMap.get(row.participantId);
                         const advancing = row.rank <= data.settings.advancePerGroup;
+                        const isHi = Boolean(
+                          highlightParticipantId &&
+                            row.participantId === highlightParticipantId
+                        );
                         return (
                           <div
                             key={row.participantId}
                             className={`flex items-center justify-between px-2.5 py-1.5 rounded-sm text-xs ${
-                              advancing
-                                ? "bg-surface-container-lowest border border-outline-variant"
-                                : "text-on-surface-variant"
+                              isHi
+                                ? "bg-sky-500/20 border-2 border-sky-400"
+                                : advancing
+                                  ? "bg-surface-container-lowest border border-outline-variant"
+                                  : "text-on-surface-variant"
                             }`}
                           >
                             <div className="flex items-center gap-2">
@@ -537,7 +631,11 @@ export function RoundRobinPanel({
                             <div className="flex items-center gap-3">
                               <span className="text-[11px] font-mono text-on-surface-variant tabular-nums">
                                 {row.wins}勝{row.losses}敗（局差{" "}
-                                {row.gameDiff >= 0 ? `+${row.gameDiff}` : row.gameDiff}）
+                                {row.gameDiff >= 0 ? `+${row.gameDiff}` : row.gameDiff}
+                                {row.pointRatio !== null
+                                  ? ` · 小分率 ${row.pointRatio.toFixed(2)}`
+                                  : ""}
+                                ）
                               </span>
                               {canEdit && (
                                 <div className="flex items-center gap-0.5">
@@ -676,6 +774,101 @@ export function RoundRobinPanel({
                 >
                   清除比分
                 </button>
+              </div>
+
+              {/* Optional Per-Game Points & Court Input */}
+              <div className="rounded border border-outline-variant bg-surface-container-low p-3 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="text-xs font-bold text-on-surface">
+                    單局小分紀錄（選填，用於三方互咬自動計算小分得失率）
+                  </span>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={draftCourt}
+                      onChange={(e) => setDraftCourt(e.target.value)}
+                      placeholder="桌號 (如 3)"
+                      className="w-24 rounded-sm border border-outline-variant bg-surface-container-lowest px-2 py-1 text-xs font-mono text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setDraftGameScores((prev) => [...prev, { p1: 11, p2: 8 }])
+                      }
+                      className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container-lowest border border-outline-variant text-[11px] font-bold text-primary hover:border-primary"
+                    >
+                      <Plus className="w-3 h-3" />
+                      新增一局
+                    </button>
+                  </div>
+                </div>
+                {draftGameScores.length > 0 && (
+                  <div className="space-y-1.5">
+                    {draftGameScores.map((gs, idx) => (
+                      <div key={idx} className="flex items-center justify-center gap-2 text-xs">
+                        <span className="font-mono text-on-surface-variant w-12">
+                          第 {idx + 1} 局
+                        </span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={99}
+                          value={gs.p1}
+                          onChange={(e) => {
+                            const next = draftGameScores.map((g, i) =>
+                              i === idx
+                                ? { ...g, p1: Math.max(0, Number(e.target.value) || 0) }
+                                : g
+                            );
+                            setDraftGameScores(next);
+                            const t = tallyGameScores(next);
+                            if (t) {
+                              setDraftS1(String(t.score1));
+                              setDraftS2(String(t.score2));
+                            }
+                          }}
+                          className="w-16 rounded-sm border border-outline-variant bg-surface-container-lowest py-1 text-center font-mono font-bold text-on-surface"
+                        />
+                        <span className="font-mono font-bold">:</span>
+                        <input
+                          type="number"
+                          min={0}
+                          max={99}
+                          value={gs.p2}
+                          onChange={(e) => {
+                            const next = draftGameScores.map((g, i) =>
+                              i === idx
+                                ? { ...g, p2: Math.max(0, Number(e.target.value) || 0) }
+                                : g
+                            );
+                            setDraftGameScores(next);
+                            const t = tallyGameScores(next);
+                            if (t) {
+                              setDraftS1(String(t.score1));
+                              setDraftS2(String(t.score2));
+                            }
+                          }}
+                          className="w-16 rounded-sm border border-outline-variant bg-surface-container-lowest py-1 text-center font-mono font-bold text-on-surface"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => {
+                            const next = draftGameScores.filter((_, i) => i !== idx);
+                            setDraftGameScores(next);
+                            const t = tallyGameScores(next);
+                            if (t) {
+                              setDraftS1(String(t.score1));
+                              setDraftS2(String(t.score2));
+                            }
+                          }}
+                          className="p-1 text-on-surface-variant hover:text-error"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
 
               <RichNoteEditor value={draftNote} onChange={setDraftNote} />

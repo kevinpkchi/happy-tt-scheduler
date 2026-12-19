@@ -1,15 +1,20 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
-import { Trophy, X, Check } from "lucide-react";
+import { Trophy, X, Check, Plus, Trash2 } from "lucide-react";
 import {
   BracketMatch,
   BracketSlot,
+  GameScore,
   MatchMode,
   Participant,
   RichNote,
 } from "@/types/tournament";
-import { formatParticipantName, getSlotDisplayName } from "@/lib/tournament-engine";
+import {
+  formatParticipantName,
+  getSlotDisplayName,
+  tallyGameScores,
+} from "@/lib/tournament-engine";
 import { noteHasContent } from "@/lib/rich-note";
 import { RichNoteEditor } from "@/components/RichNoteEditor";
 
@@ -35,6 +40,8 @@ export function MatchEditModal({
   const [score1, setScore1] = useState<string>("");
   const [score2, setScore2] = useState<string>("");
   const [winnerSlot, setWinnerSlot] = useState<1 | 2 | null>(null);
+  const [gameScores, setGameScores] = useState<GameScore[]>([]);
+  const [court, setCourt] = useState<string>("");
   const [note, setNote] = useState<RichNote>({ spans: [] });
 
   useEffect(() => {
@@ -44,6 +51,8 @@ export function MatchEditModal({
     setScore1(match.score1 !== null ? String(match.score1) : "");
     setScore2(match.score2 !== null ? String(match.score2) : "");
     setWinnerSlot(match.winnerSlot);
+    setGameScores(match.gameScores ? match.gameScores.map((g) => ({ ...g })) : []);
+    setCourt(match.court ?? "");
     setNote(match.note ? structuredClone(match.note) : { spans: [] });
   }, [match]);
 
@@ -96,6 +105,7 @@ export function MatchEditModal({
           ];
 
   const handleSave = () => {
+    const validGames = gameScores.filter((g) => g.p1 > 0 || g.p2 > 0);
     const parsed1 = score1.trim() === "" ? null : Math.max(0, parseInt(score1, 10) || 0);
     const parsed2 = score2.trim() === "" ? null : Math.max(0, parseInt(score2, 10) || 0);
     onSave({
@@ -105,9 +115,24 @@ export function MatchEditModal({
       score1: parsed1,
       score2: parsed2,
       winnerSlot,
+      gameScores: validGames.length > 0 ? validGames : undefined,
+      court: court.trim() || undefined,
+      matchStatus: winnerSlot !== null ? "completed" : match.matchStatus,
       note: noteHasContent(note) ? note : undefined,
     });
     onClose();
+  };
+
+  const applyGameScores = (next: GameScore[]) => {
+    setGameScores(next);
+    const t = tallyGameScores(next);
+    if (t) {
+      setScore1(String(t.score1));
+      setScore2(String(t.score2));
+      if (t.score1 !== t.score2) {
+        setWinnerSlot(t.score1 > t.score2 ? 1 : 2);
+      }
+    }
   };
 
   const renderSlotEditor = (
@@ -318,6 +343,85 @@ export function MatchEditModal({
                 清除勝負
               </button>
             </div>
+          </div>
+
+          {/* Optional Per-Game Points & Court */}
+          <div className="rounded border border-outline-variant bg-surface-container-low p-3 space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-on-surface">
+                單局小分紀錄與桌號（選填，自動計局）
+              </span>
+              <div className="flex items-center gap-2">
+                <input
+                  type="text"
+                  value={court}
+                  onChange={(e) => setCourt(e.target.value)}
+                  placeholder="桌號 (如 1)"
+                  className="w-24 rounded-sm border border-outline-variant bg-surface-container-lowest px-2 py-1 text-xs font-mono text-on-surface"
+                />
+                <button
+                  type="button"
+                  onClick={() => applyGameScores([...gameScores, { p1: 11, p2: 8 }])}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container-lowest border border-outline-variant text-[11px] font-bold text-primary hover:border-primary"
+                >
+                  <Plus className="w-3 h-3" />
+                  加一局小分
+                </button>
+              </div>
+            </div>
+            {gameScores.length > 0 && (
+              <div className="space-y-1.5">
+                {gameScores.map((gs, idx) => (
+                  <div key={idx} className="flex items-center justify-center gap-2 text-xs">
+                    <span className="font-mono text-on-surface-variant w-12">
+                      第 {idx + 1} 局
+                    </span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={gs.p1}
+                      onChange={(e) =>
+                        applyGameScores(
+                          gameScores.map((g, i) =>
+                            i === idx
+                              ? { ...g, p1: Math.max(0, Number(e.target.value) || 0) }
+                              : g
+                          )
+                        )
+                      }
+                      className="w-16 rounded-sm border border-outline-variant bg-surface-container-lowest py-1 text-center font-mono font-bold text-on-surface"
+                    />
+                    <span className="font-mono font-bold">:</span>
+                    <input
+                      type="number"
+                      min={0}
+                      max={99}
+                      value={gs.p2}
+                      onChange={(e) =>
+                        applyGameScores(
+                          gameScores.map((g, i) =>
+                            i === idx
+                              ? { ...g, p2: Math.max(0, Number(e.target.value) || 0) }
+                              : g
+                          )
+                        )
+                      }
+                      className="w-16 rounded-sm border border-outline-variant bg-surface-container-lowest py-1 text-center font-mono font-bold text-on-surface"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        applyGameScores(gameScores.filter((_, i) => i !== idx))
+                      }
+                      className="p-1 text-on-surface-variant hover:text-error"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
           </div>
 
           <RichNoteEditor value={note} onChange={setNote} />

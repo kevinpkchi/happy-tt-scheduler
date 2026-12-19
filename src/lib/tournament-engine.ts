@@ -1,9 +1,11 @@
 import {
   BracketConfig,
+  BracketFormat,
   BracketMatch,
   BracketRankingSummary,
   BracketSize,
   BracketSlot,
+  GameScore,
   Group,
   GroupStandingRow,
   MatchMode,
@@ -131,11 +133,84 @@ export function createEmptySlot(): BracketSlot {
   return { participantId: null, label: "", customName: "", isBye: false };
 }
 
+export function tallyGameScores(
+  gameScores?: GameScore[]
+): { score1: number; score2: number; points1: number; points2: number } | null {
+  if (!gameScores || gameScores.length === 0) return null;
+  let score1 = 0;
+  let score2 = 0;
+  let points1 = 0;
+  let points2 = 0;
+  let validCount = 0;
+  for (const g of gameScores) {
+    if (g.p1 === 0 && g.p2 === 0) continue;
+    validCount += 1;
+    points1 += g.p1;
+    points2 += g.p2;
+    if (g.p1 > g.p2) score1 += 1;
+    else if (g.p2 > g.p1) score2 += 1;
+  }
+  if (validCount === 0) return null;
+  return { score1, score2, points1, points2 };
+}
+
+export function formatGameScoresSummary(gameScores?: GameScore[]): string {
+  if (!gameScores || gameScores.length === 0) return "";
+  return gameScores
+    .filter((g) => g.p1 > 0 || g.p2 > 0)
+    .map((g) => `${g.p1}-${g.p2}`)
+    .join(", ");
+}
+
+export function createLosersMatchesTemplate(
+  id: string,
+  size: BracketSize
+): { losersMatches: BracketMatch[]; grandFinalMatch: BracketMatch } {
+  const winnersRounds = Math.log2(size);
+  const losersRounds = Math.max(1, (winnersRounds - 1) * 2);
+  const losersMatches: BracketMatch[] = [];
+
+  for (let lr = 0; lr < losersRounds; lr++) {
+    // Pair of rounds halves match count: lr 0,1 -> size/4; lr 2,3 -> size/8; ...
+    const matchCount = Math.max(1, size / Math.pow(2, Math.floor(lr / 2) + 2));
+    for (let pos = 0; pos < matchCount; pos++) {
+      losersMatches.push({
+        id: `${id}_lr${lr}_p${pos}`,
+        round: lr,
+        position: pos,
+        slot1: createEmptySlot(),
+        slot2: createEmptySlot(),
+        score1: null,
+        score2: null,
+        winnerSlot: null,
+        bracketSide: "losers",
+      });
+    }
+  }
+
+  const grandFinalMatch: BracketMatch = {
+    id: `${id}_grand_final`,
+    round: 0,
+    position: 0,
+    slot1: createEmptySlot(),
+    slot2: createEmptySlot(),
+    score1: null,
+    score2: null,
+    winnerSlot: null,
+    bracketSide: "grand-final",
+  };
+
+  return { losersMatches, grandFinalMatch };
+}
+
 export function createEmptyBracket(
   id: string,
   title: string,
   size: BracketSize,
-  hasThirdPlacePlayoff = false
+  hasThirdPlacePlayoff = false,
+  format: BracketFormat = "single-elimination",
+  rankStart?: number,
+  rankCount?: number
 ): BracketConfig {
   const totalRounds = Math.log2(size);
   const matches: BracketMatch[] = [];
@@ -152,6 +227,7 @@ export function createEmptyBracket(
         score1: null,
         score2: null,
         winnerSlot: null,
+        bracketSide: "winners",
       });
     }
   }
@@ -168,13 +244,23 @@ export function createEmptyBracket(
     isThirdPlaceMatch: true,
   };
 
+  const deFields =
+    format === "double-elimination"
+      ? createLosersMatchesTemplate(id, size)
+      : { losersMatches: undefined, grandFinalMatch: null };
+
   return {
     id,
     title,
     size,
+    format,
+    rankStart,
+    rankCount,
     matches,
     thirdPlaceMatch,
     hasThirdPlacePlayoff,
+    losersMatches: deFields.losersMatches,
+    grandFinalMatch: deFields.grandFinalMatch,
   };
 }
 
@@ -315,10 +401,140 @@ export function propagateBracket(bracket: BracketConfig): BracketConfig {
     }
   }
 
+  // Double-elimination propagation (Losers Bracket + Grand Final)
+  let losersMatches = bracket.losersMatches;
+  let grandFinalMatch = bracket.grandFinalMatch;
+
+  if (bracket.format === "double-elimination") {
+    const template = createLosersMatchesTemplate(bracket.id, bracket.size);
+    const existingLoserById = new Map(
+      (bracket.losersMatches ?? []).map((m) => [m.id, m])
+    );
+    const lMatches: BracketMatch[] = template.losersMatches.map((tpl) => {
+      const prev = existingLoserById.get(tpl.id);
+      return prev
+        ? {
+            ...prev,
+            slot1: cloneSlot(prev.slot1),
+            slot2: cloneSlot(prev.slot2),
+            bracketSide: "losers",
+          }
+        : tpl;
+    });
+
+    const findL = (lr: number, pos: number) =>
+      lMatches.find((m) => m.round === lr && m.position === pos);
+
+    const getLoserSlot = (m: BracketMatch | undefined): BracketSlot => {
+      if (!m?.winnerSlot) return createEmptySlot();
+      const lost = m.winnerSlot === 1 ? m.slot2 : m.slot1;
+      if (lost.isBye || !getSlotIdentity(lost)) return createEmptySlot();
+      return cloneSlot(lost);
+    };
+
+    const getWinnerSlot = (m: BracketMatch | undefined): BracketSlot => {
+      if (!m?.winnerSlot) return createEmptySlot();
+      const won = m.winnerSlot === 1 ? m.slot1 : m.slot2;
+      if (won.isBye || !getSlotIdentity(won)) return createEmptySlot();
+      return cloneSlot(won);
+    };
+
+    const applySlotSafe = (
+      target: BracketMatch,
+      key: "slot1" | "slot2",
+      nextSlot: BracketSlot
+    ) => {
+      const prevId = getSlotIdentity(target[key]);
+      const newId = getSlotIdentity(nextSlot);
+      target[key] = nextSlot;
+      if (prevId !== newId) {
+        if (
+          (key === "slot1" && target.winnerSlot === 1) ||
+          (key === "slot2" && target.winnerSlot === 2)
+        ) {
+          target.winnerSlot = null;
+          target.score1 = null;
+          target.score2 = null;
+        }
+      }
+    };
+
+    const losersRounds = Math.max(1, (totalRounds - 1) * 2);
+
+    // L-Round 0 receives losers of Winners Round 0 (paired sequentially)
+    const wR0 = matches
+      .filter((m) => m.round === 0)
+      .sort((a, b) => a.position - b.position);
+    const lR0Count = Math.max(1, bracket.size / 4);
+    for (let pos = 0; pos < lR0Count; pos++) {
+      const lm = findL(0, pos);
+      if (!lm) continue;
+      applySlotSafe(lm, "slot1", getLoserSlot(wR0[pos * 2]));
+      applySlotSafe(lm, "slot2", getLoserSlot(wR0[pos * 2 + 1]));
+    }
+
+    // Subsequent Losers Rounds
+    for (let lr = 1; lr < losersRounds; lr++) {
+      const currMatches = lMatches
+        .filter((m) => m.round === lr)
+        .sort((a, b) => a.position - b.position);
+
+      if (lr % 2 === 1) {
+        // Odd losers round: winners of previous losers round meet losers dropping from Winners Round (lr+1)/2
+        const dropWinnersRound = (lr + 1) / 2;
+        const wDrop = matches
+          .filter((m) => m.round === dropWinnersRound)
+          .sort((a, b) => a.position - b.position);
+        // Reverse drop order to avoid immediate rematches
+        const reversedDrop = [...wDrop].reverse();
+
+        currMatches.forEach((lm, idx) => {
+          const prevL = findL(lr - 1, idx);
+          applySlotSafe(lm, "slot1", getWinnerSlot(prevL));
+          applySlotSafe(lm, "slot2", getLoserSlot(reversedDrop[idx]));
+        });
+      } else {
+        // Even losers round (>0): pair winners from previous losers round
+        currMatches.forEach((lm, idx) => {
+          const prevL1 = findL(lr - 1, idx * 2);
+          const prevL2 = findL(lr - 1, idx * 2 + 1);
+          applySlotSafe(lm, "slot1", getWinnerSlot(prevL1));
+          applySlotSafe(lm, "slot2", getWinnerSlot(prevL2));
+        });
+      }
+    }
+
+    // Validate winnerSlot on all losers matches
+    for (const lm of lMatches) {
+      if (lm.winnerSlot === 1 && !getSlotIdentity(lm.slot1)) lm.winnerSlot = null;
+      if (lm.winnerSlot === 2 && !getSlotIdentity(lm.slot2)) lm.winnerSlot = null;
+    }
+
+    // Grand Final: Winners Bracket Champion vs Losers Bracket Champion
+    const gfBase: BracketMatch = bracket.grandFinalMatch
+      ? {
+          ...bracket.grandFinalMatch,
+          slot1: cloneSlot(bracket.grandFinalMatch.slot1),
+          slot2: cloneSlot(bracket.grandFinalMatch.slot2),
+          bracketSide: "grand-final",
+        }
+      : template.grandFinalMatch;
+
+    const wFinal = findMatch(totalRounds - 1, 0);
+    const lFinal = findL(losersRounds - 1, 0);
+    applySlotSafe(gfBase, "slot1", getWinnerSlot(wFinal));
+    applySlotSafe(gfBase, "slot2", getWinnerSlot(lFinal));
+
+    losersMatches = lMatches;
+    grandFinalMatch = gfBase;
+  }
+
   return {
     ...bracket,
     matches,
     thirdPlaceMatch,
+    losersMatches,
+    grandFinalMatch,
   };
 }
 
@@ -334,7 +550,10 @@ export function computeBracketRankings(
   const totalRounds = Math.log2(bracket.size);
   const finalRound = totalRounds - 1;
 
-  const finalMatch = bracket.matches.find((m) => m.round === finalRound && m.position === 0);
+  const finalMatch =
+    bracket.format === "double-elimination" && bracket.grandFinalMatch
+      ? bracket.grandFinalMatch
+      : bracket.matches.find((m) => m.round === finalRound && m.position === 0);
   let champion: string | null = null;
   let runnerUp: string | null = null;
 
@@ -470,17 +689,34 @@ export function computeGroupStandings(
       losses: number;
       gamesWon: number;
       gamesLost: number;
+      pointsWon: number;
+      pointsLost: number;
     }
   >();
 
   for (const pid of group.participantIds) {
-    statsMap.set(pid, { played: 0, wins: 0, losses: 0, gamesWon: 0, gamesLost: 0 });
+    statsMap.set(pid, {
+      played: 0,
+      wins: 0,
+      losses: 0,
+      gamesWon: 0,
+      gamesLost: 0,
+      pointsWon: 0,
+      pointsLost: 0,
+    });
   }
 
   for (const m of groupMatches) {
     const s1 = statsMap.get(m.p1Id);
     const s2 = statsMap.get(m.p2Id);
     if (!s1 || !s2) continue;
+    const tallied = tallyGameScores(m.gameScores);
+    if (tallied) {
+      s1.pointsWon += tallied.points1;
+      s1.pointsLost += tallied.points2;
+      s2.pointsWon += tallied.points2;
+      s2.pointsLost += tallied.points1;
+    }
     if (m.winnerId || (m.score1 !== null && m.score2 !== null && m.score1 !== m.score2)) {
       const wId =
         m.winnerId ?? (m.score1! > m.score2! ? m.p1Id : m.p2Id);
@@ -554,33 +790,56 @@ export function computeGroupStandings(
           if (diff !== 0) {
             orderedIds.push(diff < 0 ? a : b, diff < 0 ? b : a);
           } else {
-            orderedIds.push(a, b);
+            const pDiff = (sb.pointsWon - sb.pointsLost) - (sa.pointsWon - sa.pointsLost);
+            orderedIds.push(pDiff <= 0 ? a : b, pDiff <= 0 ? b : a);
           }
         }
       } else {
-        // 3+ way tie: mini-league ratio among tied players
+        // 3+ way tie: ITTF order -> mini-league game ratio -> mini-league point ratio -> overall game diff -> overall point diff
         const tiedSet = new Set(tied);
-        const mini = new Map<string, { won: number; lost: number }>();
-        for (const id of tied) mini.set(id, { won: 0, lost: 0 });
+        const mini = new Map<
+          string,
+          { gWon: number; gLost: number; pWon: number; pLost: number }
+        >();
+        for (const id of tied) mini.set(id, { gWon: 0, gLost: 0, pWon: 0, pLost: 0 });
         for (const m of groupMatches) {
-          if (tiedSet.has(m.p1Id) && tiedSet.has(m.p2Id) && m.score1 !== null && m.score2 !== null) {
-            mini.get(m.p1Id)!.won += m.score1;
-            mini.get(m.p1Id)!.lost += m.score2;
-            mini.get(m.p2Id)!.won += m.score2;
-            mini.get(m.p2Id)!.lost += m.score1;
+          if (tiedSet.has(m.p1Id) && tiedSet.has(m.p2Id)) {
+            if (m.score1 !== null && m.score2 !== null) {
+              mini.get(m.p1Id)!.gWon += m.score1;
+              mini.get(m.p1Id)!.gLost += m.score2;
+              mini.get(m.p2Id)!.gWon += m.score2;
+              mini.get(m.p2Id)!.gLost += m.score1;
+            }
+            const t = tallyGameScores(m.gameScores);
+            if (t) {
+              mini.get(m.p1Id)!.pWon += t.points1;
+              mini.get(m.p1Id)!.pLost += t.points2;
+              mini.get(m.p2Id)!.pWon += t.points2;
+              mini.get(m.p2Id)!.pLost += t.points1;
+            }
           }
         }
         tied.sort((a, b) => {
           const ma = mini.get(a)!;
           const mb = mini.get(b)!;
-          const ra = ma.lost === 0 ? (ma.won > 0 ? 999 : 0) : ma.won / ma.lost;
-          const rb = mb.lost === 0 ? (mb.won > 0 ? 999 : 0) : mb.won / mb.lost;
-          if (rb !== ra) return rb - ra;
+          const gRatioA = ma.gLost === 0 ? (ma.gWon > 0 ? 999 : 0) : ma.gWon / ma.gLost;
+          const gRatioB = mb.gLost === 0 ? (mb.gWon > 0 ? 999 : 0) : mb.gWon / mb.gLost;
+          if (Math.abs(gRatioB - gRatioA) > 1e-6) return gRatioB - gRatioA;
+
+          const pRatioA = ma.pLost === 0 ? (ma.pWon > 0 ? 999 : 0) : ma.pWon / ma.pLost;
+          const pRatioB = mb.pLost === 0 ? (mb.pWon > 0 ? 999 : 0) : mb.pWon / mb.pLost;
+          if (Math.abs(pRatioB - pRatioA) > 1e-6) return pRatioB - pRatioA;
+
           const sa = statsMap.get(a)!;
           const sb = statsMap.get(b)!;
           const diffA = sa.gamesWon - sa.gamesLost;
           const diffB = sb.gamesWon - sb.gamesLost;
           if (diffB !== diffA) return diffB - diffA;
+
+          const pDiffA = sa.pointsWon - sa.pointsLost;
+          const pDiffB = sb.pointsWon - sb.pointsLost;
+          if (pDiffB !== pDiffA) return pDiffB - pDiffA;
+
           return sb.gamesWon - sa.gamesWon;
         });
         orderedIds.push(...tied);
@@ -591,6 +850,12 @@ export function computeGroupStandings(
   return orderedIds.map((pid, idx) => {
     const s = statsMap.get(pid)!;
     const rank = idx + 1;
+    const pointRatio =
+      s.pointsWon + s.pointsLost > 0
+        ? s.pointsLost === 0
+          ? 99.99
+          : Number((s.pointsWon / s.pointsLost).toFixed(2))
+        : null;
     return {
       participantId: pid,
       rank,
@@ -601,6 +866,10 @@ export function computeGroupStandings(
       gamesWon: s.gamesWon,
       gamesLost: s.gamesLost,
       gameDiff: s.gamesWon - s.gamesLost,
+      pointsWon: s.pointsWon,
+      pointsLost: s.pointsLost,
+      pointDiff: s.pointsWon - s.pointsLost,
+      pointRatio,
     };
   });
 }
@@ -873,6 +1142,7 @@ export function createBlankTournamentData(opts: {
       advancePerGroup: 2,
       bestOf: 5,
       groupNamingStyle,
+      courtCount: 6,
     },
     display: {
       theme: "arena-crimson",
@@ -889,6 +1159,96 @@ export function createBlankTournamentData(opts: {
     brackets: {
       main: createEmptyBracket("main", "決賽單淘汰賽程", 8, false),
       consolation: null,
+      extra: [],
+    },
+  };
+}
+
+/**
+ * Smart 3-way merge when two organizers save simultaneously:
+ * preserves server updates for matches that did not change locally while applying local edits.
+ */
+export function smartMergeTournamentData(
+  base: TournamentData | null,
+  local: TournamentData,
+  server: TournamentData
+): TournamentData {
+  if (!base) {
+    // Without a baseline, preserve server structure & merge any scored matches from local
+    const mergedRR = server.roundRobinMatches.map((sm) => {
+      const lm = local.roundRobinMatches.find((x) => x.id === sm.id);
+      if (!lm) return sm;
+      const localHasScore = lm.score1 !== null || lm.score2 !== null || Boolean(lm.winnerId);
+      const serverHasScore = sm.score1 !== null || sm.score2 !== null || Boolean(sm.winnerId);
+      if (localHasScore && !serverHasScore) return lm;
+      return sm;
+    });
+    return { ...server, roundRobinMatches: mergedRR };
+  }
+
+  const baseRRMap = new Map(base.roundRobinMatches.map((m) => [m.id, JSON.stringify(m)]));
+  const localRRMap = new Map(local.roundRobinMatches.map((m) => [m.id, m]));
+  const mergedRR = server.roundRobinMatches.map((sm) => {
+    const lm = localRRMap.get(sm.id);
+    if (!lm) return sm;
+    const bStr = baseRRMap.get(sm.id);
+    const lStr = JSON.stringify(lm);
+    const sStr = JSON.stringify(sm);
+    if (lStr !== bStr && sStr === bStr) return lm;
+    if (lStr !== bStr && sStr !== bStr) return lm; // prefer current user's edit on same match
+    return sm;
+  });
+
+  const mergeBracket = (
+    bBr: BracketConfig | null | undefined,
+    lBr: BracketConfig | null | undefined,
+    sBr: BracketConfig | null | undefined
+  ): BracketConfig | null | undefined => {
+    if (!sBr) return lBr;
+    if (!lBr || !bBr || lBr.size !== sBr.size) return lBr ?? sBr;
+    const baseMap = new Map(bBr.matches.map((m) => [m.id, JSON.stringify(m)]));
+    const localMap = new Map(lBr.matches.map((m) => [m.id, m]));
+    const mergedMatches = sBr.matches.map((sm) => {
+      const lm = localMap.get(sm.id);
+      if (!lm) return sm;
+      const bStr = baseMap.get(sm.id);
+      if (JSON.stringify(lm) !== bStr) return lm;
+      return sm;
+    });
+    return propagateBracket({ ...sBr, matches: mergedMatches });
+  };
+
+  return {
+    ...server,
+    title: local.title !== base.title ? local.title : server.title,
+    display:
+      JSON.stringify(local.display) !== JSON.stringify(base.display)
+        ? local.display
+        : server.display,
+    settings:
+      JSON.stringify(local.settings) !== JSON.stringify(base.settings)
+        ? local.settings
+        : server.settings,
+    participants:
+      JSON.stringify(local.participants) !== JSON.stringify(base.participants)
+        ? local.participants
+        : server.participants,
+    groups:
+      JSON.stringify(local.groups) !== JSON.stringify(base.groups)
+        ? local.groups
+        : server.groups,
+    roundRobinMatches: mergedRR,
+    brackets: {
+      main: mergeBracket(base.brackets.main, local.brackets.main, server.brackets.main)!,
+      consolation: mergeBracket(
+        base.brackets.consolation,
+        local.brackets.consolation,
+        server.brackets.consolation
+      ),
+      extra:
+        JSON.stringify(local.brackets.extra ?? []) !== JSON.stringify(base.brackets.extra ?? [])
+          ? local.brackets.extra
+          : server.brackets.extra,
     },
   };
 }

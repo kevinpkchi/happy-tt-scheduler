@@ -1,4 +1,5 @@
 import React from "react";
+import Link from "next/link";
 
 export function AppFooter() {
   const sha = process.env.NEXT_PUBLIC_COMMIT_SHA || "dev";
@@ -7,11 +8,17 @@ export function AppFooter() {
   return (
     <footer className="border-t border-outline-variant bg-surface-container-low py-4 px-5 sm:px-8 text-xs text-on-surface-variant">
       <div className="max-w-[1440px] mx-auto flex flex-col sm:flex-row items-center justify-between gap-2">
-        <div className="flex items-center gap-2 font-semibold text-on-surface">
-          <span>快樂小周末賽程助手</span>
+        <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
+          <span className="font-semibold text-on-surface">快樂小周末賽程助手</span>
           <span className="text-on-surface-variant font-mono font-normal">
             Happy TT Scheduler
           </span>
+          <Link
+            href="/guide"
+            className="text-primary hover:underline font-semibold"
+          >
+            功能說明與更新日誌
+          </Link>
         </div>
 
         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1">

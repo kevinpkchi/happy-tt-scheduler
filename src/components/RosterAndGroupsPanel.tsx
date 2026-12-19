@@ -342,6 +342,16 @@ export function RosterAndGroupsPanel({
 
   const handleAutoDistribute = (strategy: "random" | "snake") => {
     if (!canEdit || data.participants.length === 0) return;
+    if (
+      assignedIds.size > 0 &&
+      !window.confirm(
+        `目前已有 ${assignedIds.size} 位選手分組，確定要重新執行「${
+          strategy === "random" ? "隨機抽籤" : "蛇形平衡分組"
+        }」嗎？（已鎖定選手會維持原組，且可按上方「復原」還原）`
+      )
+    ) {
+      return;
+    }
     const nextGroups = distributeParticipantsToGroups(
       data.participants,
       data.groups,
@@ -357,6 +367,12 @@ export function RosterAndGroupsPanel({
 
   const handleResetGroups = () => {
     if (!canEdit) return;
+    if (
+      assignedIds.size > 0 &&
+      !window.confirm("確定要將所有已分組選手移回待分配名單嗎？（可按上方「復原」還原）")
+    ) {
+      return;
+    }
     const nextGroups = data.groups.map((g) => ({
       ...g,
       participantIds: [],

@@ -1,4 +1,5 @@
-import { Trophy, Users, Grid3X3, FileImage, Share2, ShieldCheck, FileJson } from "lucide-react";
+import Link from "next/link";
+import { Trophy, Users, Grid3X3, FileImage, Share2, ShieldCheck, FileJson, BookOpen } from "lucide-react";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
@@ -22,7 +23,17 @@ export default function HomePage() {
             </div>
           </div>
 
-          <AppearanceControls />
+          <div className="flex items-center gap-2.5">
+            <Link
+              href="/guide"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary text-xs font-semibold transition-colors whitespace-nowrap"
+            >
+              <BookOpen className="w-3.5 h-3.5 text-primary" />
+              <span className="hidden sm:inline">功能說明與日誌</span>
+              <span className="sm:hidden">說明</span>
+            </Link>
+            <AppearanceControls />
+          </div>
         </div>
       </header>
 
