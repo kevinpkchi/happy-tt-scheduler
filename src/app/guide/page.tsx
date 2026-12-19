@@ -24,37 +24,37 @@ export default function GuidePage() {
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
       {/* Header */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
-        <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-[1200px] mx-auto px-3.5 sm:px-8 min-h-14 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
             <Link href="/" className="flex items-center gap-2.5 min-w-0">
               <ClubSealLogo size="sm" />
               <div className="flex items-baseline gap-2 min-w-0">
-                <span className="font-display font-extrabold text-base sm:text-lg text-on-surface truncate">
+                <span className="font-display font-extrabold text-[15px] sm:text-lg text-on-surface truncate">
                   快樂小周末賽程助手
                 </span>
-                <span className="font-mono text-[11px] font-bold text-tertiary hidden sm:inline">
+                <span className="font-mono text-[11px] font-bold text-tertiary hidden sm:inline whitespace-nowrap">
                   功能說明與日誌
                 </span>
               </div>
             </Link>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-1.5 sm:pt-0 border-t border-outline-variant/50 sm:border-t-0">
             <AppearanceControls compact />
             <Link
               href="/"
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-8 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors whitespace-nowrap shrink-0"
             >
-              <ArrowLeft className="w-3.5 h-3.5" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" />
               返回建立賽事
             </Link>
           </div>
         </div>
       </header>
 
-      <main className="flex-1 max-w-[1200px] w-full mx-auto px-5 sm:px-8 py-8 space-y-10">
+      <main className="flex-1 max-w-[1200px] w-full mx-auto px-3.5 sm:px-8 py-5 sm:py-8 space-y-8 sm:space-y-10">
         {/* Hero Intro */}
-        <section className="rounded-lg border border-outline-variant bg-surface-container-low p-6 sm:p-8 paper-shadow relative overflow-hidden space-y-4">
+        <section className="rounded-lg border border-outline-variant bg-surface-container-low p-4 sm:p-8 paper-shadow relative overflow-hidden space-y-4">
           <div className="absolute top-0 inset-x-0 h-[3px] bg-primary" />
           <div className="absolute top-0 left-0 w-44 h-[3px] bg-secondary" />
 

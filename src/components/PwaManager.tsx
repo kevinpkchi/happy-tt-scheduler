@@ -277,11 +277,10 @@ export function PwaInstallButton() {
       onClick={() => void promptInstall()}
       data-testid="pwa-install-btn"
       title={canNativeInstall ? "一鍵安裝為手機 App" : "查看如何安裝到手機主畫面"}
-      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-secondary/60 bg-secondary-container/70 text-on-secondary-container hover:border-secondary text-xs font-bold transition-colors whitespace-nowrap"
+      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-secondary/60 bg-secondary-container/70 text-on-secondary-container hover:border-secondary text-xs font-bold transition-colors whitespace-nowrap shrink-0"
     >
-      <Download className="w-3.5 h-3.5 text-secondary" />
-      <span className="hidden sm:inline">安裝 App</span>
-      <span className="sm:hidden">安裝</span>
+      <Download className="w-3.5 h-3.5 text-secondary shrink-0" />
+      <span>安裝 App</span>
     </button>
   );
 }

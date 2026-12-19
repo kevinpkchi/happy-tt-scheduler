@@ -431,4 +431,99 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     const deletedCheck = await request.get(`/api/tournaments/${createdSlug}`);
     expect(deletedCheck.status()).toBe(404);
   });
+
+  test("8. Mobile Viewport (375x812) Layout & Button Text Anti-Compression Audit", async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+
+    const assertNoSquishedButtonsOrOverflow = async (label: string) => {
+      const report = await page.evaluate(() => {
+        const docOverflow =
+          document.documentElement.scrollWidth - window.innerWidth;
+        const issues: string[] = [];
+        const buttons = Array.from(
+          document.querySelectorAll("button, header a")
+        ) as HTMLElement[];
+
+        for (const el of buttons) {
+          const rect = el.getBoundingClientRect();
+          if (rect.width === 0 || rect.height === 0) continue;
+          const style = window.getComputedStyle(el);
+          if (style.visibility === "hidden" || style.display === "none") continue;
+          const text = (el.innerText || "").trim();
+          if (!text) continue; // icon-only buttons
+
+          // Ensure button text is not horizontally clipped/squished or vertically crushed
+          if (el.scrollWidth > el.clientWidth + 4) {
+            issues.push(
+              `CLIPPED_X("${text.slice(0, 20)}"): scrollW=${el.scrollWidth} > clientW=${el.clientWidth}`
+            );
+          }
+          if (rect.height > 72) {
+            issues.push(
+              `WRAPPED_TALL("${text.slice(0, 20)}"): h=${Math.round(rect.height)} w=${Math.round(rect.width)}`
+            );
+          }
+          if (rect.width < 24 || rect.height < 24) {
+            issues.push(
+              `TOO_SMALL("${text.slice(0, 20)}"): ${Math.round(rect.width)}x${Math.round(rect.height)}`
+            );
+          }
+        }
+        return { docOverflow, issues };
+      });
+
+      expect(
+        report.docOverflow,
+        `[${label}] horizontal page overflow detected (${report.docOverflow}px)`
+      ).toBeLessThanOrEqual(2);
+      expect(
+        report.issues,
+        `[${label}] squished/clipped buttons: ${report.issues.join("; ")}`
+      ).toEqual([]);
+    };
+
+    // 1. Audit Home Page on 375px phone
+    await page.goto("/");
+    await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
+    await assertNoSquishedButtonsOrOverflow("Home");
+
+    // 2. Audit /guide on 375px phone
+    await page.goto("/guide");
+    await expect(page.getByRole("heading", { name: /全站完整功能一覽/ })).toBeVisible();
+    await assertNoSquishedButtonsOrOverflow("Guide");
+
+    // 3. Create a demo session on mobile and audit every workspace tab on 375px phone
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.getByPlaceholder("2026快樂小週末菁英賽成績").fill("手機排版實測賽");
+    await page.locator('input[type="password"]').fill("mob1234");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+    await assertNoSquishedButtonsOrOverflow("Workspace-Bracket");
+
+    await page.getByRole("tab", { name: /選手與分組/ }).click();
+    await assertNoSquishedButtonsOrOverflow("Workspace-Roster");
+
+    await page.getByRole("tab", { name: /分組循環/ }).click();
+    await assertNoSquishedButtonsOrOverflow("Workspace-RoundRobin");
+
+    await page.getByRole("tab", { name: /球桌叫號看板/ }).click();
+    await assertNoSquishedButtonsOrOverflow("Workspace-Dispatch");
+
+    await page.getByRole("tab", { name: /手機快速記分/ }).click();
+    await assertNoSquishedButtonsOrOverflow("Workspace-QuickScore");
+
+    // 4. Audit /admin login & mobile session cards on 375px phone
+    await page.goto("/admin");
+    await assertNoSquishedButtonsOrOverflow("Admin-Login");
+    await page.getByPlaceholder("請輸入後台管理密碼...").fill("admin1234");
+    await page.getByRole("button", { name: "登入系統管理後台" }).click();
+    await expect(page.getByRole("heading", { name: "全部賽事 Session 管理清單" })).toBeVisible();
+    await assertNoSquishedButtonsOrOverflow("Admin-Sessions");
+
+    await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
+    await assertNoSquishedButtonsOrOverflow("Admin-Settings");
+  });
 });

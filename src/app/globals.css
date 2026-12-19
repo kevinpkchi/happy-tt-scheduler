@@ -239,10 +239,29 @@ html[data-ui-style="washi"][data-mode="dark"] {
   --font-mono: var(--font-spline-sans-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
+html {
+  overflow-x: clip;
+  -webkit-tap-highlight-color: transparent;
+}
+
 body {
   background-color: var(--tok-surface);
   color: var(--tok-on-surface);
   font-family: var(--font-noto-sans-tc), "Microsoft JhengHei", "PingFang TC", system-ui, sans-serif;
+  overflow-x: clip;
+  text-size-adjust: 100%;
+}
+
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
 }
 
 .font-display {

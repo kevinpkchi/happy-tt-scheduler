@@ -299,13 +299,13 @@ export function RoundRobinPanel({
   return (
     <div className="space-y-5">
       {/* Top Action Control Bar */}
-      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant p-5 paper-shadow flex flex-wrap items-center justify-between gap-4">
+      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant p-3.5 sm:p-5 paper-shadow flex flex-wrap items-center justify-between gap-3.5">
         <div>
-          <h2 className="font-display text-lg font-extrabold text-on-surface flex items-center gap-2">
-            <Trophy className="w-5 h-5 text-secondary" />
+          <h2 className="font-display text-base sm:text-lg font-extrabold text-on-surface flex items-center gap-2">
+            <Trophy className="w-5 h-5 text-secondary shrink-0" />
             第一階段：分組循環賽記分與自動排名
           </h2>
-          <p className="text-xs text-on-surface-variant mt-0.5">
+          <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed">
             點擊交叉對戰表格輸入局數、各局小分與備註，系統自動依勝場 → 互咬局數比 → 互咬小分率排出「甲冠、甲亞…」。
           </p>
         </div>
@@ -314,32 +314,32 @@ export function RoundRobinPanel({
           <button
             type="button"
             onClick={() => void exportRoundRobinToPng(data)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
-            <Download className="w-3.5 h-3.5 text-primary" />
+            <Download className="w-3.5 h-3.5 text-primary shrink-0" />
             匯出積分圖 PNG
           </button>
           <button
             type="button"
             onClick={() => printRoundRobinSheets(data, "blank")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
-            <Printer className="w-3.5 h-3.5 text-secondary" />
+            <Printer className="w-3.5 h-3.5 text-secondary shrink-0" />
             列印空白 A4 記分單
           </button>
           <button
             type="button"
             onClick={() => printRoundRobinSheets(data, "filled")}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
           >
-            <Printer className="w-3.5 h-3.5 text-tertiary" />
+            <Printer className="w-3.5 h-3.5 text-tertiary shrink-0" />
             列印戰報單
           </button>
         </div>
 
         {canEdit && (
-          <div className="flex flex-wrap items-center gap-3">
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface bg-surface-container-low border border-outline-variant rounded px-3 py-1.5">
+          <div className="flex flex-wrap items-center gap-2.5">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface bg-surface-container-low border border-outline-variant rounded px-3 py-2 min-h-9 whitespace-nowrap">
               <span>每組晉級</span>
               <select
                 value={data.settings.advancePerGroup}
@@ -362,7 +362,7 @@ export function RoundRobinPanel({
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface cursor-pointer bg-surface-container-low border border-outline-variant rounded px-3 py-1.5">
+            <label className="inline-flex items-center gap-2 text-xs font-medium text-on-surface cursor-pointer bg-surface-container-low border border-outline-variant rounded px-3 py-2 min-h-9 whitespace-nowrap">
               <input
                 type="checkbox"
                 checked={data.settings.enableConsolationBracket}
@@ -383,9 +383,9 @@ export function RoundRobinPanel({
             <button
               type="button"
               onClick={handleSeedToBracket}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
+              className="inline-flex items-center gap-2 px-4 py-2 min-h-9 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors whitespace-nowrap shrink-0"
             >
-              <Sparkles className="w-4 h-4" />
+              <Sparkles className="w-4 h-4 shrink-0" />
               依名次帶入決賽淘汰圖
             </button>
           </div>

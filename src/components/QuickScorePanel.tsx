@@ -429,7 +429,7 @@ export function QuickScorePanel({
                             }));
                           }
                         }}
-                        className="text-xs font-semibold text-primary hover:underline"
+                        className="inline-flex items-center px-2.5 py-1.5 min-h-8 rounded border border-primary/30 bg-primary/10 text-xs font-semibold text-primary hover:bg-primary/15 transition-colors whitespace-nowrap"
                       >
                         {pointsOpen ? "收合單局小分" : "+ 輸入各局小分（自動算小分率）"}
                       </button>
@@ -447,9 +447,9 @@ export function QuickScorePanel({
                               gameScores: [],
                             })
                           }
-                          className="inline-flex items-center gap-1 text-xs font-semibold text-error hover:underline"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-error/30 bg-error-container/60 text-xs font-semibold text-on-error-container hover:opacity-90 whitespace-nowrap"
                         >
-                          <RotateCcw className="w-3 h-3" />
+                          <RotateCcw className="w-3 h-3 shrink-0" />
                           重設比分
                         </button>
                       )}

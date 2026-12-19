@@ -447,14 +447,14 @@ export function RosterAndGroupsPanel({
   return (
     <div className="space-y-5">
       {/* Top Action Bar */}
-      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant p-5 paper-shadow space-y-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
+      <div className="rounded-lg bg-surface-container-lowest border border-outline-variant p-3.5 sm:p-5 paper-shadow space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3">
           <div>
-            <h2 className="font-display text-lg font-extrabold text-on-surface flex items-center gap-2">
-              <Users className="w-5 h-5 text-primary" />
+            <h2 className="font-display text-base sm:text-lg font-extrabold text-on-surface flex items-center gap-2">
+              <Users className="w-5 h-5 text-primary shrink-0" />
               選手名單匯入與視覺化拖曳分組
             </h2>
-            <p className="text-xs text-on-surface-variant mt-0.5 tabular-nums">
+            <p className="text-xs text-on-surface-variant mt-0.5 tabular-nums leading-relaxed">
               目前共 <strong className="text-on-surface">{data.participants.length}</strong>{" "}
               {data.settings.mode === "doubles" ? "組雙打" : "位選手"}，分為{" "}
               <strong className="text-on-surface">{data.groups.length}</strong> 組。
@@ -470,28 +470,28 @@ export function RosterAndGroupsPanel({
                 <button
                   type="button"
                   onClick={() => exportGroupedRosterExcel(data)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Download className="w-3.5 h-3.5 text-primary" />
+                  <Download className="w-3.5 h-3.5 text-primary shrink-0" />
                   匯出分組名單 Excel
                 </button>
                 <button
                   type="button"
                   onClick={() => exportGroupedRosterPng(data)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors whitespace-nowrap shrink-0"
                 >
-                  <FileImage className="w-3.5 h-3.5 text-secondary" />
+                  <FileImage className="w-3.5 h-3.5 text-secondary shrink-0" />
                   匯出分組圖 PNG
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyGroupedLineText}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors whitespace-nowrap shrink-0"
                 >
                   {copiedGroupsText ? (
-                    <Check className="w-3.5 h-3.5 text-primary" />
+                    <Check className="w-3.5 h-3.5 text-primary shrink-0" />
                   ) : (
-                    <Copy className="w-3.5 h-3.5 text-tertiary" />
+                    <Copy className="w-3.5 h-3.5 text-tertiary shrink-0" />
                   )}
                   {copiedGroupsText ? "已複製分組文字" : "複製 LINE 分組名單"}
                 </button>
@@ -510,25 +510,25 @@ export function RosterAndGroupsPanel({
                 <button
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-9 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Upload className="w-3.5 h-3.5" />
+                  <Upload className="w-3.5 h-3.5 shrink-0" />
                   上傳 Excel / CSV
                 </button>
                 <button
                   type="button"
                   onClick={() => downloadRosterTemplate(data.settings.mode)}
-                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors"
+                  className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors whitespace-nowrap shrink-0"
                 >
-                  <FileSpreadsheet className="w-3.5 h-3.5 text-tertiary" />
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-tertiary shrink-0" />
                   下載名單範本
                 </button>
                 <button
                   type="button"
                   onClick={() => setShowPasteModal(true)}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-tertiary/40 bg-success-container text-on-success-container text-xs font-bold hover:opacity-90 transition-opacity"
+                  className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-9 rounded border border-tertiary/40 bg-success-container text-on-success-container text-xs font-bold hover:opacity-90 transition-opacity whitespace-nowrap shrink-0"
                 >
-                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  <ClipboardPaste className="w-3.5 h-3.5 shrink-0" />
                   LINE 接龍貼上匯入
                 </button>
               </>
@@ -614,30 +614,30 @@ export function RosterAndGroupsPanel({
 
       {/* Group Controls */}
       {canEdit && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-container-low border border-outline-variant px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-surface-container-low border border-outline-variant px-3.5 sm:px-4 py-3">
           <div className="flex flex-wrap items-center gap-2">
             <button
               type="button"
               onClick={() => handleAutoDistribute("random")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors whitespace-nowrap shrink-0"
             >
-              <Shuffle className="w-3.5 h-3.5" />
+              <Shuffle className="w-3.5 h-3.5 shrink-0" />
               一鍵隨機分組
             </button>
             <button
               type="button"
               onClick={() => handleAutoDistribute("snake")}
-              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-secondary-container text-on-secondary-container border border-secondary/40 hover:opacity-90 text-xs font-bold transition-opacity"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 min-h-9 rounded bg-secondary-container text-on-secondary-container border border-secondary/40 hover:opacity-90 text-xs font-bold transition-opacity whitespace-nowrap shrink-0"
             >
-              <Scale className="w-3.5 h-3.5" />
+              <Scale className="w-3.5 h-3.5 shrink-0" />
               種子／積分蛇形平衡分組
             </button>
             <button
               type="button"
               onClick={handleResetGroups}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant text-xs font-semibold transition-colors"
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-lowest hover:bg-surface-container text-on-surface-variant text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              <RotateCcw className="w-3.5 h-3.5" />
+              <RotateCcw className="w-3.5 h-3.5 shrink-0" />
               全部退回待分配
             </button>
           </div>

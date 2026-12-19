@@ -27,52 +27,54 @@ export default async function HomePage() {
       />
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
-        <div className="max-w-[1440px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+        <div className="max-w-[1440px] mx-auto px-3.5 sm:px-8 min-h-14 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+          <div className="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
             <ClubSealLogo size="sm" />
-            <div className="flex items-baseline gap-2.5 min-w-0">
-              <span className="font-display font-extrabold text-base sm:text-lg text-on-surface tracking-tight truncate">
+            <div className="flex flex-col sm:flex-row sm:items-baseline sm:gap-2.5 min-w-0">
+              <span className="font-display font-extrabold text-[15px] sm:text-lg text-on-surface tracking-tight leading-tight truncate">
                 快樂小周末賽程助手
               </span>
-              <span className="font-mono text-[11px] font-bold text-tertiary tracking-wider hidden sm:inline truncate">
+              <span className="font-mono text-[10px] sm:text-[11px] font-bold text-tertiary tracking-wider truncate">
                 Friday Night Ping Pong Club Scheduler
               </span>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
-            <PwaInstallButton />
-            <Link
-              href="/guide"
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary text-xs font-semibold transition-colors whitespace-nowrap"
-            >
-              <BookOpen className="w-3.5 h-3.5 text-primary" />
-              <span className="hidden sm:inline">功能說明與日誌</span>
-              <span className="sm:hidden">說明</span>
-            </Link>
-            <AppearanceControls />
+          <div className="flex items-center justify-between sm:justify-end gap-2 w-full sm:w-auto pt-1.5 sm:pt-0 border-t border-outline-variant/50 sm:border-t-0">
+            <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
+              <PwaInstallButton />
+              <Link
+                href="/guide"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <BookOpen className="w-3.5 h-3.5 text-primary shrink-0" />
+                <span>功能說明</span>
+                <span className="hidden md:inline -ml-1">與日誌</span>
+              </Link>
+            </div>
+            <AppearanceControls compact />
           </div>
         </div>
       </header>
 
       {/* Main Broadcast Asymmetric Split */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-3.5 sm:px-8 py-4 sm:py-8 grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-7 items-start">
         {/* Left Column: Athletic Headline + Optional Broadcast Bracket Preview */}
-        <section className="lg:col-span-7 flex flex-col gap-5">
+        <section className="lg:col-span-7 flex flex-col gap-4 sm:gap-5">
           {/* Hero Copy */}
-          <div className="flex flex-col gap-2">
-            <h1 className="font-display font-black text-3xl sm:text-[40px] leading-[1.16] tracking-tight text-on-surface">
+          <div className="flex flex-col gap-1.5 sm:gap-2">
+            <h1 className="font-display font-black text-2xl sm:text-[40px] leading-[1.18] tracking-tight text-on-surface">
               決戰球台・賽程一鍵就位
             </h1>
 
-            <p className="text-sm text-on-surface-variant leading-relaxed max-w-xl">
+            <p className="text-[13px] sm:text-sm text-on-surface-variant leading-relaxed max-w-xl">
               支援名單匯入、拖曳分組、循環賽自動排出「甲冠、甲亞」，並一鍵輸出高解析度淘汰賽況圖與即時分享網址。
             </p>
           </div>
 
           {/* Live-Broadcast Bottom-Up Bracket Preview Card (controlled by /admin feature flag) */}
           {sysSettings.showHomeLivePreview && (
-          <article className="rounded-lg border border-outline-variant bg-surface-container-low p-4 sm:p-5 paper-shadow flex flex-col gap-3.5 relative overflow-hidden">
+          <article className="rounded-lg border border-outline-variant bg-surface-container-low p-3.5 sm:p-5 paper-shadow flex flex-col gap-3 relative overflow-hidden">
             {/* Subtle top crimson/gold kinetic accent bar */}
             <div className="absolute top-0 inset-x-0 h-[3px] bg-primary" />
             <div className="absolute top-0 left-0 w-36 h-[3px] bg-secondary" />
@@ -91,8 +93,9 @@ export default async function HomePage() {
               </span>
             </header>
 
-            {/* Broadcast Bracket Tree */}
-            <div className="rounded border border-outline-variant bg-surface-container-lowest p-4 flex flex-col gap-2">
+            {/* Broadcast Bracket Tree (horizontally scrollable on narrow phones so names never squish) */}
+            <div className="rounded border border-outline-variant bg-surface-container-lowest p-3 sm:p-4 overflow-x-auto">
+              <div className="min-w-[460px] flex flex-col gap-2">
               {/* Tier 1: Champion Pinnacle */}
               <div className="flex flex-col items-center">
                 <div className="px-4 py-1.5 rounded border-2 border-secondary bg-secondary-container text-on-secondary-container flex items-center gap-2">
@@ -159,7 +162,7 @@ export default async function HomePage() {
               </div>
 
               {/* Tier 4: Bottom 8 Quarterfinalists */}
-              <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+              <div className="grid grid-cols-4 gap-2">
                 {[
                   [
                     { label: "丁冠", name: "黎昕祐", tier: "muted" },
@@ -216,6 +219,7 @@ export default async function HomePage() {
                     ))}
                   </div>
                 ))}
+              </div>
               </div>
             </div>
           </article>

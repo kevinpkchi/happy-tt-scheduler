@@ -59,7 +59,7 @@ export function AnnouncementTickerBar({
         compact ? "py-1" : "py-1.5"
       }`}
     >
-      <div className="max-w-[1440px] mx-auto px-4 sm:px-8 flex items-center justify-between gap-3">
+      <div className="max-w-[1440px] mx-auto px-3 sm:px-8 flex items-center justify-between gap-2 sm:gap-3">
         {/* Left Broadcast Badge */}
         <div className="inline-flex items-center gap-1.5 shrink-0">
           <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-sm bg-black/15 font-mono text-[10px] font-extrabold tracking-wider uppercase">

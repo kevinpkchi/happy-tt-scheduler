@@ -302,16 +302,16 @@ export function CourtDispatchPanel({
           <button
             type="button"
             onClick={() => setTvMode((v) => !v)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors"
+            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors whitespace-nowrap shrink-0"
           >
             {tvMode ? (
               <>
-                <Minimize2 className="w-3.5 h-3.5" />
+                <Minimize2 className="w-3.5 h-3.5 shrink-0" />
                 離開大螢幕看板
               </>
             ) : (
               <>
-                <Maximize2 className="w-3.5 h-3.5" />
+                <Maximize2 className="w-3.5 h-3.5 shrink-0" />
                 場館大螢幕模式
               </>
             )}

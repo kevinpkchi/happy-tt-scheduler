@@ -544,46 +544,46 @@ export function AdminDashboard({
   return (
     <div className="min-h-screen flex flex-col bg-surface-container text-on-surface">
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Link href="/" title="返回首頁">
+        <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 min-h-14 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <Link href="/" title="返回首頁" className="shrink-0">
               <ClubSealLogo size="sm" />
             </Link>
-            <div className="flex items-center gap-2">
-              <h1 className="font-display font-extrabold text-base sm:text-lg text-on-surface">
+            <div className="flex items-center gap-2 min-w-0">
+              <h1 className="font-display font-extrabold text-[15px] sm:text-lg text-on-surface truncate">
                 系統管理後台
               </h1>
-              <span className="px-2 py-0.5 rounded-sm bg-primary text-on-primary font-mono text-[10px] font-bold">
+              <span className="px-2 py-0.5 rounded-sm bg-primary text-on-primary font-mono text-[10px] font-bold shrink-0">
                 ADMIN
               </span>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0 pb-0.5 sm:pb-0">
             <AppearanceControls compact />
             <button
               type="button"
               onClick={() => void loadAdminData()}
               disabled={loadingSessions}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
             >
               <RefreshCw
-                className={`w-3.5 h-3.5 ${loadingSessions ? "animate-spin" : ""}`}
+                className={`w-3.5 h-3.5 shrink-0 ${loadingSessions ? "animate-spin" : ""}`}
               />
               重新整理
             </button>
             <Link
               href="/"
-              className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface"
+              className="inline-flex items-center gap-1 px-2.5 sm:px-3 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
             >
               返回首頁
             </Link>
             <button
               type="button"
               onClick={handleLogout}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-error-container text-on-error-container border border-error/30 text-xs font-bold hover:opacity-90"
+              className="inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 min-h-8 rounded bg-error-container text-on-error-container border border-error/30 text-xs font-bold hover:opacity-90 whitespace-nowrap shrink-0"
             >
-              <LogOut className="w-3.5 h-3.5" />
+              <LogOut className="w-3.5 h-3.5 shrink-0" />
               登出
             </button>
           </div>
@@ -594,7 +594,7 @@ export function AdminDashboard({
           <div
             role="tablist"
             aria-label="管理後台分頁"
-            className="max-w-[1400px] mx-auto px-4 sm:px-6 flex items-center gap-6 overflow-x-auto"
+            className="max-w-[1400px] mx-auto px-3.5 sm:px-6 flex items-center gap-4 sm:gap-6 overflow-x-auto no-scrollbar"
           >
             {[
               {
@@ -696,14 +696,14 @@ export function AdminDashboard({
                 </p>
               </div>
 
-              <div className="relative flex items-center">
+              <div className="relative flex items-center w-full sm:w-auto">
                 <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
                 <input
                   type="text"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
                   placeholder="搜尋賽事名稱或網址代號..."
-                  className="w-60 rounded border border-outline-variant bg-surface-container-low pl-9 pr-3 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+                  className="w-full sm:w-64 rounded border border-outline-variant bg-surface-container-low pl-9 pr-3 py-2 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
                 />
               </div>
             </div>
@@ -717,7 +717,151 @@ export function AdminDashboard({
                 目前沒有符合條件的賽事 Session。
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <>
+              {/* Mobile Session Cards (< md) — Zero horizontal table cramping */}
+              <div className="md:hidden divide-y divide-outline-variant">
+                {filteredSessions.map((row) => {
+                  const revealed = Boolean(revealedSlugs[row.slug]);
+                  const isBusy = busySlug === row.slug;
+                  const fullUrl =
+                    typeof window !== "undefined"
+                      ? `${window.location.origin}${row.url}`
+                      : `https://happytt.vercel.app${row.url}`;
+                  return (
+                    <div key={`m-${row.slug}`} className="p-4 space-y-3">
+                      <div className="space-y-1">
+                        <div className="font-bold text-sm text-on-surface break-words">
+                          {row.title}
+                        </div>
+                        {row.subtitle && (
+                          <div className="text-xs text-on-surface-variant break-words">
+                            {row.subtitle}
+                          </div>
+                        )}
+                        <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono pt-0.5">
+                          <span className="px-1.5 py-0.5 rounded-sm bg-surface-container text-on-surface">
+                            {row.mode === "doubles" ? "雙打" : "單打"}
+                          </span>
+                          <span className="px-1.5 py-0.5 rounded-sm bg-surface-container text-on-surface-variant">
+                            {row.participantCount} 人 · {row.groupCount} 組 · {row.bracketSize} 強
+                          </span>
+                        </div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs bg-surface-container-low rounded px-3 py-2 border border-outline-variant/70">
+                        <Link
+                          href={row.url}
+                          target="_blank"
+                          className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline"
+                        >
+                          {row.url}
+                          <ExternalLink className="w-3 h-3" />
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={() => handleCopy(`murl:${row.slug}`, fullUrl)}
+                          className="inline-flex items-center gap-1 px-2 py-1 rounded bg-surface-container-lowest border border-outline-variant text-[11px] font-semibold text-on-surface whitespace-nowrap shrink-0"
+                        >
+                          {copiedKey === `murl:${row.slug}` ? (
+                            <Check className="w-3 h-3 text-primary" />
+                          ) : (
+                            <Copy className="w-3 h-3" />
+                          )}
+                          複製網址
+                        </button>
+                      </div>
+
+                      <div className="text-[11px] font-mono text-on-surface-variant space-y-0.5 tabular-nums">
+                        <div>建立：{new Date(row.createdAt).toLocaleString("zh-TW")}</div>
+                        <div>更新：{new Date(row.updatedAt).toLocaleString("zh-TW")}</div>
+                      </div>
+
+                      <div className="flex flex-wrap items-center gap-2">
+                        {row.hasRecoverablePassword ? (
+                          <>
+                            <span className="font-mono text-xs px-2 py-1 rounded-sm bg-surface-container border border-outline-variant text-on-surface font-bold">
+                              {revealed ? row.password : "••••••••"}
+                            </span>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setRevealedSlugs((prev) => ({
+                                  ...prev,
+                                  [row.slug]: !prev[row.slug],
+                                }))
+                              }
+                              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded-sm border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
+                            >
+                              {revealed ? (
+                                <>
+                                  <EyeOff className="w-3.5 h-3.5" />
+                                  隱藏密碼
+                                </>
+                              ) : (
+                                <>
+                                  <Eye className="w-3.5 h-3.5 text-secondary" />
+                                  顯示密碼
+                                </>
+                              )}
+                            </button>
+                          </>
+                        ) : (
+                          <span className="text-[11px] text-on-surface-variant italic">
+                            舊版雜湊無法反查
+                          </span>
+                        )}
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setResetTarget(row);
+                            setResetPwdInput("");
+                          }}
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded-sm border border-outline-variant bg-surface-container-low text-xs font-semibold text-tertiary whitespace-nowrap shrink-0"
+                        >
+                          <KeyRound className="w-3 h-3" />
+                          重設密碼
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-3 gap-2 pt-1">
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleImpersonateEdit(row.slug)}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-2 min-h-9 rounded bg-primary text-on-primary text-xs font-bold whitespace-nowrap disabled:opacity-50"
+                        >
+                          <Pencil className="w-3.5 h-3.5 shrink-0" />
+                          修改賽程
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => {
+                            setRenameTarget(row);
+                            setRenameTitle(row.title);
+                            setRenameSubtitle(row.subtitle);
+                          }}
+                          className="inline-flex items-center justify-center px-2.5 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low text-xs font-semibold text-on-surface whitespace-nowrap"
+                        >
+                          改標題
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleDeleteSession(row)}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-2 min-h-9 rounded border border-error/40 bg-error-container text-on-error-container text-xs font-bold whitespace-nowrap disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          刪除
+                        </button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table (md+) */}
+              <div className="hidden md:block overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
                     <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant">
@@ -904,6 +1048,7 @@ export function AdminDashboard({
                   </tbody>
                 </table>
               </div>
+              </>
             )}
           </section>
         )}
@@ -1128,7 +1273,7 @@ export function AdminDashboard({
                         onClick={() =>
                           setSettings({ ...settings, tickerIntervalSeconds: sec })
                         }
-                        className={`px-2 py-0.5 rounded-sm font-mono text-[11px] font-bold border ${
+                        className={`px-2.5 py-1.5 min-h-8 rounded-sm font-mono text-[11px] font-bold border whitespace-nowrap ${
                           settings.tickerIntervalSeconds === sec
                             ? "bg-secondary text-on-secondary border-secondary"
                             : "bg-surface-container-lowest border-outline-variant text-on-surface-variant hover:text-on-surface"
@@ -1155,7 +1300,7 @@ export function AdminDashboard({
                 )}
 
                 {/* Add New Ticker Entry */}
-                <div className="flex gap-2">
+                <div className="flex flex-col sm:flex-row gap-2">
                   <input
                     type="text"
                     aria-label="新增跑馬燈公告文字"
@@ -1169,15 +1314,15 @@ export function AdminDashboard({
                       }
                     }}
                     placeholder="輸入要顯示在首頁頂端跑馬燈的文字（例如：本週五 19:30 快樂小週末菁英賽準時報到）..."
-                    className="flex-1 rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                    className="flex-1 min-w-0 rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
                   />
                   <button
                     type="button"
                     onClick={handleAddTickerMessage}
                     disabled={!newTickerText.trim() || settings.tickerMessages.length >= 30}
-                    className="inline-flex items-center gap-1 px-3.5 py-2 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-bold whitespace-nowrap disabled:opacity-45"
+                    className="inline-flex items-center justify-center gap-1 px-3.5 py-2 min-h-9 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-45"
                   >
-                    <Plus className="w-3.5 h-3.5" />
+                    <Plus className="w-3.5 h-3.5 shrink-0" />
                     新增至清單
                   </button>
                 </div>
@@ -1206,37 +1351,39 @@ export function AdminDashboard({
                         }}
                         onDragEnd={() => setDragTickerIdx(null)}
                         data-testid={`admin-ticker-item-${idx}`}
-                        className={`flex items-center gap-2 rounded border bg-surface-container-lowest px-2.5 py-2 transition-colors ${
+                        className={`flex flex-wrap sm:flex-nowrap items-center gap-2 rounded border bg-surface-container-lowest px-2.5 py-2 transition-colors ${
                           dragTickerIdx === idx
                             ? "border-primary opacity-60"
                             : "border-outline-variant"
                         }`}
                       >
-                        <span
-                          title="拖曳調整顯示順序"
-                          className="cursor-grab active:cursor-grabbing text-on-surface-variant hover:text-on-surface shrink-0"
-                        >
-                          <GripVertical className="w-4 h-4" />
-                        </span>
-                        <span className="font-mono text-[11px] font-bold text-secondary w-6 text-center shrink-0 tabular-nums">
-                          #{idx + 1}
-                        </span>
+                        <div className="flex items-center gap-1.5 shrink-0">
+                          <span
+                            title="拖曳調整顯示順序"
+                            className="cursor-grab active:cursor-grabbing text-on-surface-variant hover:text-on-surface shrink-0"
+                          >
+                            <GripVertical className="w-4 h-4" />
+                          </span>
+                          <span className="font-mono text-[11px] font-bold text-secondary w-6 text-center shrink-0 tabular-nums">
+                            #{idx + 1}
+                          </span>
+                        </div>
                         <input
                           type="text"
                           aria-label={`第 ${idx + 1} 則跑馬燈文字`}
                           maxLength={240}
                           value={msg}
                           onChange={(e) => handleUpdateTickerMessage(idx, e.target.value)}
-                          className="flex-1 min-w-0 rounded border border-outline-variant/60 bg-surface-container-low px-2.5 py-1 text-xs text-on-surface focus:outline-none focus:border-primary"
+                          className="flex-1 min-w-[180px] rounded border border-outline-variant/60 bg-surface-container-low px-2.5 py-1.5 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
                         />
-                        <div className="inline-flex items-center gap-1 shrink-0">
+                        <div className="inline-flex items-center gap-1 shrink-0 ml-auto">
                           <button
                             type="button"
                             disabled={idx === 0}
                             onClick={() => handleMoveTickerMessage(idx, idx - 1)}
                             aria-label={`將第 ${idx + 1} 則上移`}
                             title="上移順位"
-                            className="p-1 rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
+                            className="p-1.5 min-w-8 min-h-8 flex items-center justify-center rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
                           >
                             <ArrowUp className="w-3.5 h-3.5" />
                           </button>
@@ -1246,7 +1393,7 @@ export function AdminDashboard({
                             onClick={() => handleMoveTickerMessage(idx, idx + 1)}
                             aria-label={`將第 ${idx + 1} 則下移`}
                             title="下移順位"
-                            className="p-1 rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
+                            className="p-1.5 min-w-8 min-h-8 flex items-center justify-center rounded border border-outline-variant bg-surface-container-low hover:border-primary text-on-surface disabled:opacity-30"
                           >
                             <ArrowDown className="w-3.5 h-3.5" />
                           </button>
@@ -1255,7 +1402,7 @@ export function AdminDashboard({
                             onClick={() => handleRemoveTickerMessage(idx)}
                             aria-label={`刪除第 ${idx + 1} 則`}
                             title="刪除此則"
-                            className="p-1 rounded border border-error/40 bg-error-container text-on-error-container hover:opacity-90"
+                            className="p-1.5 min-w-8 min-h-8 flex items-center justify-center rounded border border-error/40 bg-error-container text-on-error-container hover:opacity-90"
                           >
                             <Trash2 className="w-3.5 h-3.5" />
                           </button>
@@ -1276,7 +1423,7 @@ export function AdminDashboard({
                           siteAnnouncement: "",
                         })
                       }
-                      className="text-[11px] font-semibold text-error hover:underline"
+                      className="inline-flex items-center px-2.5 py-1.5 min-h-8 rounded border border-error/30 bg-error-container/50 text-[11px] font-semibold text-on-error-container hover:opacity-90 whitespace-nowrap"
                     >
                       清空全部跑馬燈文字
                     </button>

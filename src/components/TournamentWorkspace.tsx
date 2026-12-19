@@ -413,23 +413,57 @@ export function TournamentWorkspace({
       />
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2.5">
-          {/* Left: Seal + Title + Badge + URL + Sync */}
-          <div className="flex items-center gap-3 min-w-0">
-            <Link href="/" title="返回快樂小周末賽程助手首頁" aria-label="返回首頁">
-              <ClubSealLogo size="sm" />
-            </Link>
+        <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 min-h-14 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
+          {/* Row 1 on Mobile / Left on Desktop: Seal + Title + Badge + Sync */}
+          <div className="flex items-center justify-between lg:justify-start gap-2.5 min-w-0">
+            <div className="flex items-center gap-2.5 min-w-0 flex-1 lg:flex-initial">
+              <Link
+                href="/"
+                title="返回快樂小周末賽程助手首頁"
+                aria-label="返回首頁"
+                className="shrink-0"
+              >
+                <ClubSealLogo size="sm" />
+              </Link>
 
-            <div className="flex items-center gap-2 min-w-0">
-              <h1 className="font-display font-extrabold text-base sm:text-lg text-on-surface truncate">
-                {data.title}
-              </h1>
-              <span className="px-2 py-0.5 rounded-sm bg-success-container text-on-success-container text-[11px] font-bold whitespace-nowrap shrink-0">
-                {data.settings.mode === "doubles" ? "雙打賽" : "單打賽"}
-              </span>
+              <div className="flex items-center gap-1.5 sm:gap-2 min-w-0">
+                <h1 className="font-display font-extrabold text-[15px] sm:text-lg text-on-surface truncate">
+                  {data.title}
+                </h1>
+                <span className="px-1.5 sm:px-2 py-0.5 rounded-sm bg-success-container text-on-success-container text-[10px] sm:text-[11px] font-bold whitespace-nowrap shrink-0">
+                  {data.settings.mode === "doubles" ? "雙打賽" : "單打賽"}
+                </span>
+              </div>
             </div>
 
-            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-surface-container-low border border-outline-variant">
+            {/* Compact mobile save state pill */}
+            {canEdit && (
+              <div className="flex lg:hidden items-center gap-1 text-[11px] font-semibold shrink-0">
+                {saveState === "saving" && (
+                  <span className="text-on-surface-variant inline-flex items-center gap-1">
+                    <Loader2 className="w-3 h-3 animate-spin text-primary" />
+                    同步
+                  </span>
+                )}
+                {saveState === "saved" && (
+                  <span className="text-primary inline-flex items-center gap-0.5">
+                    <CloudCheck className="w-3.5 h-3.5" />
+                    已存
+                  </span>
+                )}
+                {saveState === "dirty" && (
+                  <span className="text-tertiary">未存</span>
+                )}
+                {saveState === "conflict" && (
+                  <span className="text-secondary font-bold">衝突</span>
+                )}
+                {saveState === "error" && (
+                  <span className="text-error">失敗</span>
+                )}
+              </div>
+            )}
+
+            <div className="hidden xl:flex items-center gap-1.5 px-2.5 py-1 rounded-sm bg-surface-container-low border border-outline-variant shrink-0">
               <Link2 className="w-3.5 h-3.5 text-on-surface-variant" />
               <span className="font-mono text-xs text-on-surface-variant">
                 /t/{slug}
@@ -437,7 +471,7 @@ export function TournamentWorkspace({
             </div>
 
             {canEdit ? (
-              <div className="hidden md:flex items-center gap-1 text-xs font-medium">
+              <div className="hidden lg:flex items-center gap-1 text-xs font-medium shrink-0">
                 {saveState === "saving" && (
                   <span className="text-on-surface-variant inline-flex items-center gap-1">
                     <Loader2 className="w-3.5 h-3.5 animate-spin text-primary" />
@@ -465,14 +499,14 @@ export function TournamentWorkspace({
                 type="button"
                 onClick={() => setAutoRefresh((v) => !v)}
                 title={`每 ${livePollIntervalSeconds} 秒透過 CDN 快取自動同步最新賽況`}
-                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[11px] font-semibold transition-colors ${
+                className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[11px] font-semibold transition-colors whitespace-nowrap shrink-0 ${
                   autoRefresh
                     ? "border-tertiary/40 bg-success-container text-on-success-container"
                     : "border-outline-variant bg-surface-container-low text-on-surface-variant"
                 }`}
               >
                 <Radio
-                  className={`w-3 h-3 ${
+                  className={`w-3 h-3 shrink-0 ${
                     autoRefresh ? "text-primary animate-pulse" : "text-outline"
                   }`}
                 />
@@ -488,18 +522,19 @@ export function TournamentWorkspace({
             )}
           </div>
 
-          {/* Right: Actions */}
-          <div className="flex flex-wrap items-center gap-1.5 sm:gap-2 shrink-0">
+          {/* Row 2 on Mobile (clean horizontal scroll bar with zero squished buttons) / Right on Desktop */}
+          <div className="flex items-center gap-1.5 sm:gap-2 overflow-x-auto no-scrollbar pb-0.5 lg:pb-0 -mx-3.5 px-3.5 sm:mx-0 sm:px-0 lg:shrink-0">
             <AppearanceControls compact />
 
             {canEdit && (
-              <div className="inline-flex items-center rounded border border-outline-variant bg-surface-container-low overflow-hidden">
+              <div className="inline-flex items-center rounded border border-outline-variant bg-surface-container-low overflow-hidden shrink-0">
                 <button
                   type="button"
                   disabled={undoStack.length === 0}
                   onClick={handleUndo}
                   title="復原上一步 (Ctrl+Z)"
-                  className="p-1.5 text-on-surface hover:bg-surface-container disabled:opacity-30 transition-colors"
+                  aria-label="復原上一步"
+                  className="p-2 min-w-8 min-h-8 flex items-center justify-center text-on-surface hover:bg-surface-container disabled:opacity-30 transition-colors"
                 >
                   <Undo2 className="w-3.5 h-3.5" />
                 </button>
@@ -508,7 +543,8 @@ export function TournamentWorkspace({
                   disabled={redoStack.length === 0}
                   onClick={handleRedo}
                   title="重做 (Ctrl+Y)"
-                  className="p-1.5 border-l border-outline-variant text-on-surface hover:bg-surface-container disabled:opacity-30 transition-colors"
+                  aria-label="重做"
+                  className="p-2 min-w-8 min-h-8 flex items-center justify-center border-l border-outline-variant text-on-surface hover:bg-surface-container disabled:opacity-30 transition-colors"
                 >
                   <Redo2 className="w-3.5 h-3.5" />
                 </button>
@@ -518,26 +554,26 @@ export function TournamentWorkspace({
             <button
               type="button"
               onClick={() => setShowQrModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              <QrCode className="w-3.5 h-3.5 text-secondary" />
-              <span className="hidden sm:inline">QR 海報</span>
+              <QrCode className="w-3.5 h-3.5 text-secondary shrink-0" />
+              <span>QR 海報</span>
             </button>
 
             <button
               type="button"
               onClick={handleCopyShareUrl}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
               {copiedUrl ? (
                 <>
-                  <Check className="w-3.5 h-3.5 text-primary" />
-                  已複製
+                  <Check className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>已複製</span>
                 </>
               ) : (
                 <>
-                  <Copy className="w-3.5 h-3.5 text-primary" />
-                  <span className="hidden sm:inline">複製網址</span>
+                  <Copy className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>複製網址</span>
                 </>
               )}
             </button>
@@ -545,10 +581,10 @@ export function TournamentWorkspace({
             <button
               type="button"
               onClick={() => setShowConfigModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap"
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
             >
-              <FileJson className="w-3.5 h-3.5 text-on-surface-variant" />
-              <span className="hidden md:inline">Config</span>
+              <FileJson className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+              <span>Config</span>
             </button>
 
             {canEdit ? (
@@ -556,29 +592,29 @@ export function TournamentWorkspace({
                 <button
                   type="button"
                   onClick={handleManualSave}
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Save className="w-3.5 h-3.5 text-primary" />
-                  儲存
+                  <Save className="w-3.5 h-3.5 text-primary shrink-0" />
+                  <span>儲存</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleLock}
                   title="鎖定回到公開檢視模式"
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold transition-colors whitespace-nowrap"
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-8 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
                 >
-                  <Unlock className="w-3.5 h-3.5" />
-                  編輯中
+                  <Unlock className="w-3.5 h-3.5 shrink-0" />
+                  <span>編輯中</span>
                 </button>
               </>
             ) : (
               <button
                 type="button"
                 onClick={() => setShowUnlockModal(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-semibold transition-opacity whitespace-nowrap"
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-8 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-semibold transition-opacity whitespace-nowrap shrink-0"
               >
-                <Lock className="w-3.5 h-3.5" />
-                解鎖編輯
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>解鎖編輯</span>
               </button>
             )}
           </div>
@@ -586,11 +622,11 @@ export function TournamentWorkspace({
 
         {/* 6 Workspace Navigation Tabs */}
         <div className="border-t border-outline-variant bg-surface-container-low">
-          <div className="max-w-[1400px] mx-auto px-4 sm:px-6 flex items-center justify-between gap-4">
+          <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 flex items-center justify-between gap-4">
             <div
               role="tablist"
               aria-label="賽事工作區分頁"
-              className="flex items-center gap-5 overflow-x-auto"
+              className="flex items-center gap-4 sm:gap-5 overflow-x-auto no-scrollbar -mx-3.5 px-3.5 sm:mx-0 sm:px-0"
             >
               {[
                 { id: "bracket" as TabKey, label: "決賽賽況圖", icon: Trophy },
@@ -619,13 +655,13 @@ export function TournamentWorkspace({
                     type="button"
                     aria-selected={active}
                     onClick={() => setActiveTab(tab.id)}
-                    className={`inline-flex items-center gap-1.5 py-2.5 border-b-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors duration-150 tabular-nums ${
+                    className={`inline-flex items-center gap-1.5 py-2.5 min-h-10 border-b-2 text-xs sm:text-sm font-semibold whitespace-nowrap shrink-0 transition-colors duration-150 tabular-nums ${
                       active
                         ? "border-primary text-primary"
                         : "border-transparent text-on-surface-variant hover:text-on-surface"
                     }`}
                   >
-                    <Icon className="w-4 h-4" />
+                    <Icon className="w-4 h-4 shrink-0" />
                     {tab.label}
                   </button>
                 );
@@ -644,7 +680,7 @@ export function TournamentWorkspace({
       </header>
 
       {/* Main Studio Body */}
-      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-5 space-y-4">
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-3.5 sm:px-6 py-4 sm:py-5 space-y-4">
         {/* Multi-Editor Conflict Resolution Banner */}
         {conflictState && (
           <div className="rounded-lg border-2 border-secondary bg-secondary-container/30 p-4 flex flex-wrap items-center justify-between gap-3">
@@ -687,19 +723,21 @@ export function TournamentWorkspace({
 
         {/* Compact "找自己" Player Highlight Search Bar */}
         {data.participants.length > 0 && activeTab !== "settings" && (
-          <div className="rounded-lg bg-surface-container-lowest border border-outline-variant px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-3">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-[220px]">
-              <Search className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-xs font-bold text-on-surface whitespace-nowrap">
-                找選手高亮：
-              </span>
-              <div className="relative flex items-center gap-1.5 flex-wrap">
+          <div className="rounded-lg bg-surface-container-lowest border border-outline-variant px-3.5 py-2.5 flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2.5">
+            <div className="flex flex-col sm:flex-row sm:items-center gap-2 flex-1 min-w-0">
+              <div className="flex items-center gap-1.5 shrink-0">
+                <Search className="w-4 h-4 text-primary shrink-0" />
+                <span className="text-xs font-bold text-on-surface whitespace-nowrap">
+                  找選手高亮：
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:flex sm:items-center gap-1.5 w-full sm:w-auto">
                 <input
                   type="text"
                   value={searchText}
                   onChange={(e) => setSearchText(e.target.value)}
                   placeholder="輸入姓名篩選..."
-                  className="w-36 sm:w-44 rounded-sm border border-outline-variant bg-surface-container-low px-2.5 py-1 text-xs text-on-surface focus:outline-none focus:border-primary"
+                  className="w-full sm:w-44 min-w-0 rounded-sm border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
                 />
                 <select
                   aria-label="選擇要高亮標示的選手"
@@ -707,7 +745,7 @@ export function TournamentWorkspace({
                   onChange={(e) =>
                     setHighlightParticipantId(e.target.value || null)
                   }
-                  className="rounded-sm border border-outline-variant bg-surface-container-low px-2.5 py-1 text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
+                  className="w-full sm:w-auto min-w-0 rounded-sm border border-outline-variant bg-surface-container-low px-2.5 py-1.5 text-base sm:text-xs font-semibold text-on-surface focus:outline-none focus:border-primary"
                 >
                   <option value="">-- 選擇選手姓名 --</option>
                   {matchingParticipants.map((p) => (
@@ -723,7 +761,7 @@ export function TournamentWorkspace({
                       setHighlightParticipantId(null);
                       setSearchText("");
                     }}
-                    className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container text-xs text-on-surface-variant hover:text-on-surface"
+                    className="col-span-2 sm:col-span-1 inline-flex items-center justify-center gap-1 px-2.5 py-1.5 rounded-sm bg-surface-container text-xs font-semibold text-on-surface-variant hover:text-on-surface whitespace-nowrap shrink-0"
                   >
                     <X className="w-3 h-3" />
                     清除

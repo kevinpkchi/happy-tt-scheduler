@@ -191,37 +191,38 @@ export function QrPosterModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 bg-primary text-on-primary">
-          <div className="flex items-center gap-2.5">
-            <QrCode className="w-5 h-5 text-on-primary-container" />
-            <div>
-              <h3 className="font-display font-bold text-base">球館張貼 QR Code 海報</h3>
-              <p className="text-xs text-on-primary-container/85">球友一掃即看即時賽況與叫號桌次</p>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-3.5 sm:p-4">
+      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow">
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 bg-primary text-on-primary sticky top-0 z-10">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <QrCode className="w-5 h-5 text-on-primary-container shrink-0" />
+            <div className="min-w-0">
+              <h3 className="font-display font-bold text-sm sm:text-base truncate">球館張貼 QR Code 海報</h3>
+              <p className="text-[11px] sm:text-xs text-on-primary-container/85 truncate">球友一掃即看即時賽況與叫號桌次</p>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-1.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-primary-container"
+            aria-label="關閉視窗"
+            className="p-1.5 rounded text-on-primary/75 hover:text-on-primary hover:bg-primary-container shrink-0"
           >
             <X className="w-5 h-5" />
           </button>
         </div>
 
-        <div className="p-6 flex flex-col items-center gap-4 text-center">
+        <div className="p-4 sm:p-6 flex flex-col items-center gap-3.5 sm:gap-4 text-center">
           <div className="space-y-1">
-            <div className="font-display font-bold text-lg text-on-surface">{title}</div>
+            <div className="font-display font-bold text-base sm:text-lg text-on-surface">{title}</div>
             {subtitle && <div className="text-xs text-on-surface-variant">{subtitle}</div>}
           </div>
 
-          <div className="p-3 rounded-lg bg-white border border-outline-variant shadow-sm">
+          <div className="p-2.5 sm:p-3 rounded-lg bg-white border border-outline-variant shadow-sm">
             {qrDataUrl ? (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={qrDataUrl} alt="賽事 QR Code" className="w-56 h-56 block" />
+              <img src={qrDataUrl} alt="賽事 QR Code" className="w-44 h-44 sm:w-56 sm:h-56 block" />
             ) : (
-              <div className="w-56 h-56 flex items-center justify-center text-xs text-slate-400">
+              <div className="w-44 h-44 sm:w-56 sm:h-56 flex items-center justify-center text-xs text-slate-400">
                 產生 QR Code 中...
               </div>
             )}
@@ -234,28 +235,28 @@ export function QrPosterModal({
             <button
               type="button"
               onClick={handleCopy}
-              className="inline-flex items-center gap-1 px-2 py-1 rounded-sm bg-surface-container-lowest border border-outline-variant text-[11px] font-semibold text-on-surface hover:border-primary shrink-0"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-sm bg-surface-container-lowest border border-outline-variant text-xs font-semibold text-on-surface hover:border-primary whitespace-nowrap shrink-0"
             >
-              {copied ? <Check className="w-3 h-3 text-primary" /> : <Copy className="w-3 h-3" />}
+              {copied ? <Check className="w-3.5 h-3.5 text-primary" /> : <Copy className="w-3.5 h-3.5" />}
               {copied ? "已複製" : "複製"}
             </button>
           </div>
 
-          <div className="w-full grid grid-cols-2 gap-2.5 pt-1">
+          <div className="w-full grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
             <button
               type="button"
               onClick={handleDownloadPoster}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-10 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold transition-colors whitespace-nowrap"
             >
-              <Download className="w-4 h-4" />
+              <Download className="w-4 h-4 shrink-0" />
               下載高解析度海報 PNG
             </button>
             <button
               type="button"
               onClick={handlePrintPoster}
-              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-bold transition-colors"
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 min-h-10 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-bold transition-colors whitespace-nowrap"
             >
-              <Printer className="w-4 h-4 text-primary" />
+              <Printer className="w-4 h-4 text-primary shrink-0" />
               列印 A4 張貼海報
             </button>
           </div>

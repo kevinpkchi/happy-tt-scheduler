@@ -122,18 +122,18 @@ export function CreateTournamentForm() {
   };
 
   return (
-    <div className="bg-surface-container-low border border-outline-variant rounded-lg p-6 paper-shadow">
+    <div className="bg-surface-container-low border border-outline-variant rounded-lg p-4 sm:p-6 paper-shadow">
       {/* Architectural Horizontal Underline Tabs */}
       <div
         role="tablist"
         aria-label="建立賽事方式"
-        className="flex items-center border-b border-outline-variant gap-5 mb-6"
+        className="grid grid-cols-3 sm:flex sm:items-center border-b border-outline-variant gap-1 sm:gap-5 mb-5"
       >
         {(
           [
-            { id: "new", label: "建立全新賽事" },
-            { id: "config", label: "匯入 Config 沿用" },
-            { id: "demo", label: "一鍵體驗範例" },
+            { id: "new", label: "建立全新賽事", shortLabel: "全新賽事" },
+            { id: "config", label: "匯入 Config 沿用", shortLabel: "匯入設定" },
+            { id: "demo", label: "一鍵體驗範例", shortLabel: "體驗範例" },
           ] as const
         ).map((item) => {
           const active = tab === item.id;
@@ -142,18 +142,20 @@ export function CreateTournamentForm() {
               key={item.id}
               role="tab"
               type="button"
+              aria-label={item.label}
               aria-selected={active}
               onClick={() => {
                 setTab(item.id);
                 setError(null);
               }}
-              className={`pb-2.5 border-b-2 text-sm font-semibold transition-colors duration-150 whitespace-nowrap ${
+              className={`pb-2.5 pt-1 border-b-2 text-xs sm:text-sm font-semibold transition-colors duration-150 whitespace-nowrap text-center ${
                 active
                   ? "border-primary text-primary"
                   : "border-transparent text-on-surface-variant hover:text-on-surface"
               }`}
             >
-              {item.label}
+              <span className="sm:hidden">{item.shortLabel}</span>
+              <span className="hidden sm:inline">{item.label}</span>
             </button>
           );
         })}
@@ -265,7 +267,7 @@ export function CreateTournamentForm() {
                 ? "2026快樂小週末菁英賽成績"
                 : "例如：2026快樂小週末菁英賽"
             }
-            className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+            className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-base sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
           />
         </label>
 
@@ -281,7 +283,7 @@ export function CreateTournamentForm() {
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
                 placeholder="選填：2026.12.18 (五) 19:30 ・ 台北大安桌球館"
-                className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-base sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </label>
 
@@ -292,19 +294,19 @@ export function CreateTournamentForm() {
                 <button
                   type="button"
                   onClick={() => setMode("singles")}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded text-sm font-semibold transition-colors duration-150 ${
+                  className={`flex items-center justify-center gap-1.5 min-h-10 py-2 rounded text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
                     mode === "singles"
                       ? "border-2 border-primary bg-success-container text-on-success-container"
                       : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
                   }`}
                 >
-                  <User className="w-4 h-4" />
+                  <User className="w-4 h-4 shrink-0" />
                   單打賽
                 </button>
                 <button
                   type="button"
                   onClick={() => setMode("doubles")}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded text-sm font-semibold transition-colors duration-150 ${
+                  className={`flex items-center justify-center gap-1.5 min-h-10 py-2 rounded text-sm font-semibold whitespace-nowrap transition-colors duration-150 ${
                     mode === "doubles"
                       ? "border-2 border-primary bg-success-container text-on-success-container"
                       : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container-low"
