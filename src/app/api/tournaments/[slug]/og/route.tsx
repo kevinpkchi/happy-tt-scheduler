@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { dbGetTournament } from "@/lib/db";
+import { dbGetSystemSettings, dbGetTournament } from "@/lib/db";
 import {
   collectTournamentOgText,
   OG_HEIGHT,
@@ -59,9 +59,14 @@ export async function GET(
     );
   }
 
+  const sysSettings = await dbGetSystemSettings();
   const text = collectTournamentOgText(tournament.data, tournament.slug);
   const fonts = await loadOgChineseFonts(text);
-  const element = renderTournamentOgElement(tournament.data, tournament.slug);
+  const element = renderTournamentOgElement(
+    tournament.data,
+    tournament.slug,
+    !sysSettings.enableOgBracketPreview
+  );
 
   return new ImageResponse(element, {
     width: OG_WIDTH,

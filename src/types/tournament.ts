@@ -163,6 +163,26 @@ export const TournamentConfigFileSchema = z.object({
   data: TournamentDataSchema,
 });
 
+export const SystemSettingsSchema = z.object({
+  showHomeLivePreview: z.boolean().default(true),
+  livePollIntervalSeconds: z.number().int().min(5).max(300).default(20),
+  enableAutoRefreshDefault: z.boolean().default(true),
+  enablePublicCreation: z.boolean().default(true),
+  enableOgBracketPreview: z.boolean().default(true),
+  siteAnnouncement: z.string().max(240).default(""),
+});
+
+export type SystemSettings = z.infer<typeof SystemSettingsSchema>;
+
+export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
+  showHomeLivePreview: true,
+  livePollIntervalSeconds: 20,
+  enableAutoRefreshDefault: true,
+  enablePublicCreation: true,
+  enableOgBracketPreview: true,
+  siteAnnouncement: "",
+};
+
 export type GameScore = z.infer<typeof GameScoreSchema>;
 export type MatchStatus = z.infer<typeof MatchStatusSchema>;
 export type BracketFormat = z.infer<typeof BracketFormatSchema>;

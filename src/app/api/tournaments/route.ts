@@ -1,10 +1,16 @@
 import { NextResponse } from "next/server";
 import { z } from "zod";
-import { dbCreateTournament, dbGetTournament } from "@/lib/db";
 import {
+  dbCreateTournament,
+  dbGetSystemSettings,
+  dbGetTournament,
+} from "@/lib/db";
+import {
+  encryptPasswordForAdmin,
   generateTournamentSlug,
   getEditCookieName,
   hashPassword,
+  isSuperAdminRequest,
   sanitizeCustomSlug,
   signEditToken,
 } from "@/lib/auth";
@@ -32,6 +38,17 @@ const CreateTournamentRequestSchema = z.object({
 
 export async function POST(req: Request) {
   try {
+    const sysSettings = await dbGetSystemSettings();
+    if (!sysSettings.enablePublicCreation) {
+      const isAdmin = await isSuperAdminRequest();
+      if (!isAdmin) {
+        return NextResponse.json(
+          { error: "系統管理員目前已暫停公開建立新賽事，請聯繫主辦單位。" },
+          { status: 403 }
+        );
+      }
+    }
+
     const body = await req.json();
     const parsed = CreateTournamentRequestSchema.safeParse(body);
     if (!parsed.success) {
@@ -110,10 +127,12 @@ export async function POST(req: Request) {
     }
 
     const passwordHash = hashPassword(input.password);
+    const passwordEncrypted = encryptPasswordForAdmin(input.password);
     const created = await dbCreateTournament({
       slug,
       title: tournamentData.title,
       passwordHash,
+      passwordEncrypted,
       data: tournamentData,
     });
 

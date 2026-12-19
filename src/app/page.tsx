@@ -1,13 +1,28 @@
 import Link from "next/link";
-import { Trophy, Users, Grid3X3, FileImage, Share2, ShieldCheck, FileJson, BookOpen } from "lucide-react";
+import { Trophy, Users, Grid3X3, FileImage, Share2, ShieldCheck, FileJson, BookOpen, Megaphone, Lock } from "lucide-react";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
 import { AppFooter } from "@/components/AppFooter";
+import { dbGetSystemSettings } from "@/lib/db";
+import { isSuperAdminRequest } from "@/lib/auth";
 
-export default function HomePage() {
+export const dynamic = "force-dynamic";
+
+export default async function HomePage() {
+  const [sysSettings, isAdmin] = await Promise.all([
+    dbGetSystemSettings(),
+    isSuperAdminRequest(),
+  ]);
+
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+      {sysSettings.siteAnnouncement && (
+        <div className="bg-secondary text-on-secondary px-4 py-2 text-xs font-bold text-center flex items-center justify-center gap-2">
+          <Megaphone className="w-3.5 h-3.5 shrink-0" />
+          <span>{sysSettings.siteAnnouncement}</span>
+        </div>
+      )}
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
         <div className="max-w-[1440px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
@@ -62,7 +77,8 @@ export default function HomePage() {
             </p>
           </div>
 
-          {/* Live-Broadcast Bottom-Up Bracket Preview Card */}
+          {/* Live-Broadcast Bottom-Up Bracket Preview Card (controlled by /admin feature flag) */}
+          {sysSettings.showHomeLivePreview && (
           <article className="rounded-lg border border-outline-variant bg-surface-container-low p-4 sm:p-5 paper-shadow flex flex-col gap-3.5 relative overflow-hidden">
             {/* Subtle top crimson/gold kinetic accent bar */}
             <div className="absolute top-0 inset-x-0 h-[3px] bg-primary" />
@@ -210,6 +226,7 @@ export default function HomePage() {
               </div>
             </div>
           </article>
+          )}
 
           {/* Sleek 4-Column Divided Horizontal Capability Bar */}
           <div className="rounded border border-outline-variant bg-surface-container-low px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-y-2 sm:gap-y-0 sm:divide-x divide-outline-variant">
@@ -234,7 +251,19 @@ export default function HomePage() {
 
         {/* Right Column: High-Contrast Tournament Creation Panel */}
         <aside className="lg:col-span-5 flex flex-col justify-between gap-3">
-          <CreateTournamentForm />
+          {sysSettings.enablePublicCreation || isAdmin ? (
+            <CreateTournamentForm />
+          ) : (
+            <div className="rounded-lg border border-outline-variant bg-surface-container-low p-8 text-center space-y-3 paper-shadow">
+              <Lock className="w-8 h-8 text-secondary mx-auto" />
+              <h2 className="font-display font-bold text-lg text-on-surface">
+                目前已暫停公開建立新賽事
+              </h2>
+              <p className="text-xs text-on-surface-variant leading-relaxed">
+                系統管理員已關閉首頁公開建賽開關。現有賽事獨立網址仍可正常檢視與編輯。
+              </p>
+            </div>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-on-surface-variant">
             <span className="inline-flex items-center gap-1.5">

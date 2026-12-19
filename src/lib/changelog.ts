@@ -41,6 +41,12 @@ export const FEATURE_CATALOG: FeatureGroup[] = [
           "編輯模式下支援最多 30 步復原／重做（支援 Ctrl+Z / Ctrl+Y 快捷鍵），重新抽籤、清空分組或重置籤表前均會跳出二次確認。",
         badge: "NEW",
       },
+      {
+        title: "系統管理後台（/admin）",
+        description:
+          "獨立密碼保護的系統管理介面：集中檢視全部賽事 Session（名稱、建立時間、網址）、反查／重設賽事密碼、免輸密碼一鍵進入修改賽程、刪除賽程，並即時調整首頁 Live Preview 開關、公開頁向後端查詢頻率與全站公告。",
+        badge: "NEW",
+      },
     ],
   },
   {
@@ -169,6 +175,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "加入編輯復原（Undo/Redo）、危險操作防呆確認、雙人編輯衝突智慧合併保護，以及公開檢視頁 CDN 省流自動即時更新。",
       "新增本「功能說明與每日更新日誌」頁面（/guide）。",
       "建立四層發布前 QA 自動化測試閘門（TypeScript 檢查、Vitest 核心邏輯與安全單元測試、正式環境建置、Playwright 全端互動介面 E2E 測試）與 GitHub Actions CI，確保全數通過才能部署上線。",
+      "新增系統管理後台（/admin）：受密碼與防暴力破解保護，集中列出全部賽事 Session 並提供顯示／重設密碼、免密一鍵修改賽程、刪除賽程，以及首頁 Live Preview 開關、後端輪詢頻率（5～300 秒）與全站公告等系統功能開關。",
     ],
   },
   {

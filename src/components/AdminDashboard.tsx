@@ -1,0 +1,1183 @@
+"use client";
+
+import React, { useCallback, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import {
+  ShieldCheck,
+  Lock,
+  LogOut,
+  RefreshCw,
+  Eye,
+  EyeOff,
+  Trash2,
+  Pencil,
+  KeyRound,
+  SlidersHorizontal,
+  Database,
+  ExternalLink,
+  Copy,
+  Check,
+  Search,
+  AlertTriangle,
+  CheckCircle2,
+  Save,
+  ArrowLeft,
+  Radio,
+} from "lucide-react";
+import { DEFAULT_SYSTEM_SETTINGS, SystemSettings } from "@/types/tournament";
+import { ClubSealLogo } from "@/components/ClubSealLogo";
+import { AppearanceControls } from "@/components/AppearanceControls";
+import { AppFooter } from "@/components/AppFooter";
+
+interface AdminSessionRow {
+  slug: string;
+  title: string;
+  subtitle: string;
+  url: string;
+  createdAt: string;
+  updatedAt: string;
+  mode: "singles" | "doubles";
+  participantCount: number;
+  groupCount: number;
+  bracketSize: number;
+  bracketFormat: string;
+  password: string | null;
+  hasRecoverablePassword: boolean;
+}
+
+interface AdminDashboardProps {
+  initialAuthenticated: boolean;
+  initialConfigured: boolean;
+}
+
+type AdminTab = "sessions" | "settings" | "security";
+
+export function AdminDashboard({
+  initialAuthenticated,
+  initialConfigured,
+}: AdminDashboardProps) {
+  const router = useRouter();
+  const [authenticated, setAuthenticated] = useState(initialAuthenticated);
+  const [configured] = useState(initialConfigured);
+  const [activeTab, setActiveTab] = useState<AdminTab>("sessions");
+
+  // Login state
+  const [loginPwd, setLoginPwd] = useState("");
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [loginLoading, setLoginLoading] = useState(false);
+
+  // Sessions state
+  const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
+  const [loadingSessions, setLoadingSessions] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+  const [revealedSlugs, setRevealedSlugs] = useState<Record<string, boolean>>({});
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [busySlug, setBusySlug] = useState<string | null>(null);
+
+  // Reset password modal state
+  const [resetTarget, setResetTarget] = useState<AdminSessionRow | null>(null);
+  const [resetPwdInput, setResetPwdInput] = useState("");
+
+  // Rename modal state
+  const [renameTarget, setRenameTarget] = useState<AdminSessionRow | null>(null);
+  const [renameTitle, setRenameTitle] = useState("");
+  const [renameSubtitle, setRenameSubtitle] = useState("");
+
+  // System settings state
+  const [settings, setSettings] = useState<SystemSettings>(DEFAULT_SYSTEM_SETTINGS);
+  const [savingSettings, setSavingSettings] = useState(false);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+
+  // Change admin password state
+  const [curAdminPwd, setCurAdminPwd] = useState("");
+  const [newAdminPwd, setNewAdminPwd] = useState("");
+  const [changingAdminPwd, setChangingAdminPwd] = useState(false);
+
+  const showToast = (ok: boolean, text: string) => {
+    setToast({ ok, text });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const loadAdminData = useCallback(async () => {
+    setLoadingSessions(true);
+    try {
+      const [sRes, cfgRes] = await Promise.all([
+        fetch("/api/admin/sessions", { cache: "no-store" }),
+        fetch("/api/admin/settings", { cache: "no-store" }),
+      ]);
+      if (sRes.status === 401 || cfgRes.status === 401) {
+        setAuthenticated(false);
+        return;
+      }
+      if (sRes.ok) {
+        const sJson = await sRes.json();
+        setSessions(sJson.sessions ?? []);
+      }
+      if (cfgRes.ok) {
+        const cfgJson = await cfgRes.json();
+        if (cfgJson.settings) {
+          setSettings(cfgJson.settings);
+        }
+      }
+    } catch {
+      showToast(false, "無法讀取後台資料，請稍後再試");
+    } finally {
+      setLoadingSessions(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (authenticated) {
+      void loadAdminData();
+    }
+  }, [authenticated, loadAdminData]);
+
+  const handleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setLoginError(null);
+    setLoginLoading(true);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: loginPwd }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setLoginError(json.error || "管理密碼錯誤");
+        return;
+      }
+      setLoginPwd("");
+      setAuthenticated(true);
+    } catch {
+      setLoginError("網路連線異常，請稍後再試");
+    } finally {
+      setLoginLoading(false);
+    }
+  };
+
+  const handleLogout = async () => {
+    await fetch("/api/admin/auth", { method: "DELETE" });
+    setAuthenticated(false);
+    setSessions([]);
+  };
+
+  const handleImpersonateEdit = async (slug: string) => {
+    setBusySlug(slug);
+    try {
+      const res = await fetch(`/api/admin/sessions/${encodeURIComponent(slug)}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action: "impersonate" }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "無法開啟編輯權限");
+        return;
+      }
+      router.push(json.url || `/t/${slug}`);
+    } catch {
+      showToast(false, "網路連線失敗");
+    } finally {
+      setBusySlug(null);
+    }
+  };
+
+  const handleDeleteSession = async (row: AdminSessionRow) => {
+    if (
+      !window.confirm(
+        `確定要永久刪除賽事「${row.title}」（/t/${row.slug}）嗎？此動作無法復原！`
+      )
+    ) {
+      return;
+    }
+    setBusySlug(row.slug);
+    try {
+      const res = await fetch(`/api/admin/sessions/${encodeURIComponent(row.slug)}`, {
+        method: "DELETE",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "刪除失敗");
+        return;
+      }
+      setSessions((prev) => prev.filter((s) => s.slug !== row.slug));
+      showToast(true, `已刪除賽事「${row.title}」`);
+    } catch {
+      showToast(false, "刪除時發生網路錯誤");
+    } finally {
+      setBusySlug(null);
+    }
+  };
+
+  const handleConfirmResetPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!resetTarget || resetPwdInput.length < 4) return;
+    setBusySlug(resetTarget.slug);
+    try {
+      const res = await fetch(
+        `/api/admin/sessions/${encodeURIComponent(resetTarget.slug)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "reset-password",
+            newPassword: resetPwdInput,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "重設密碼失敗");
+        return;
+      }
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.slug === resetTarget.slug
+            ? { ...s, password: json.password, hasRecoverablePassword: true }
+            : s
+        )
+      );
+      setRevealedSlugs((prev) => ({ ...prev, [resetTarget.slug]: true }));
+      showToast(true, `已重設「${resetTarget.title}」的管理者密碼`);
+      setResetTarget(null);
+      setResetPwdInput("");
+    } finally {
+      setBusySlug(null);
+    }
+  };
+
+  const handleConfirmRename = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!renameTarget || !renameTitle.trim()) return;
+    setBusySlug(renameTarget.slug);
+    try {
+      const res = await fetch(
+        `/api/admin/sessions/${encodeURIComponent(renameTarget.slug)}`,
+        {
+          method: "PATCH",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            action: "rename",
+            title: renameTitle.trim(),
+            subtitle: renameSubtitle.trim(),
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "更新標題失敗");
+        return;
+      }
+      setSessions((prev) =>
+        prev.map((s) =>
+          s.slug === renameTarget.slug
+            ? {
+                ...s,
+                title: json.title,
+                subtitle: renameSubtitle.trim(),
+                updatedAt: json.updatedAt || s.updatedAt,
+              }
+            : s
+        )
+      );
+      showToast(true, `已更新賽事名稱為「${json.title}」`);
+      setRenameTarget(null);
+    } finally {
+      setBusySlug(null);
+    }
+  };
+
+  const handleSaveSettings = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSavingSettings(true);
+    try {
+      const res = await fetch("/api/admin/settings", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ settings }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "儲存系統設定失敗");
+        return;
+      }
+      setSettings(json.settings);
+      showToast(true, "系統功能開關與查詢頻率設定已儲存並即時生效！");
+    } catch {
+      showToast(false, "儲存時發生網路異常");
+    } finally {
+      setSavingSettings(false);
+    }
+  };
+
+  const handleChangeAdminPassword = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setChangingAdminPwd(true);
+    try {
+      const res = await fetch("/api/admin/auth", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          currentPassword: curAdminPwd,
+          newPassword: newAdminPwd,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "更改後台密碼失敗");
+        return;
+      }
+      setCurAdminPwd("");
+      setNewAdminPwd("");
+      showToast(true, "後台管理密碼已更新！舊登入工作階段已自動失效。");
+    } catch {
+      showToast(false, "網路連線異常");
+    } finally {
+      setChangingAdminPwd(false);
+    }
+  };
+
+  const handleCopy = async (key: string, text: string) => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedKey(key);
+      setTimeout(() => setCopiedKey(null), 1600);
+    } catch {
+      alert(text);
+    }
+  };
+
+  const filteredSessions = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return sessions;
+    return sessions.filter(
+      (s) =>
+        s.title.toLowerCase().includes(q) ||
+        s.slug.toLowerCase().includes(q) ||
+        s.subtitle.toLowerCase().includes(q)
+    );
+  }, [sessions, searchQuery]);
+
+  const totalParticipants = useMemo(
+    () => sessions.reduce((sum, s) => sum + s.participantCount, 0),
+    [sessions]
+  );
+
+  // =========================================================================
+  // LOGIN GATE VIEW
+  // =========================================================================
+  if (!authenticated) {
+    return (
+      <div className="min-h-screen flex flex-col bg-surface text-on-surface">
+        <header className="border-b border-outline-variant bg-surface-container-low">
+          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
+            <Link href="/" className="flex items-center gap-2.5">
+              <ClubSealLogo size="sm" />
+              <span className="font-display font-extrabold text-base text-on-surface">
+                快樂小周末賽程助手
+              </span>
+            </Link>
+            <AppearanceControls compact />
+          </div>
+        </header>
+
+        <main className="flex-1 flex items-center justify-center p-5">
+          <div className="w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden">
+            <div className="px-6 py-5 bg-primary text-on-primary flex items-center gap-3">
+              <div className="p-2 rounded bg-primary-container">
+                <ShieldCheck className="w-5 h-5" />
+              </div>
+              <div>
+                <h1 className="font-display font-extrabold text-lg">
+                  系統管理後台登入
+                </h1>
+                <p className="text-xs text-on-primary-container/85">
+                  僅限系統管理員管理賽事 Session 與全站設定
+                </p>
+              </div>
+            </div>
+
+            <form onSubmit={handleLogin} className="p-6 space-y-4">
+              {!configured && (
+                <div className="flex items-start gap-2 rounded bg-error-container border border-error/30 p-3 text-xs text-on-error-container">
+                  <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-error" />
+                  <span>
+                    雲端尚未設定 <code>ADMIN_PASSWORD</code> 環境變數，請先於 Vercel 專案設定後重新部署。
+                  </span>
+                </div>
+              )}
+
+              <label className="flex flex-col gap-1.5">
+                <span className="text-xs font-semibold text-on-surface">
+                  後台管理密碼
+                </span>
+                <div className="relative flex items-center">
+                  <Lock className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+                  <input
+                    type="password"
+                    required
+                    autoFocus
+                    value={loginPwd}
+                    onChange={(e) => setLoginPwd(e.target.value)}
+                    placeholder="請輸入後台管理密碼..."
+                    className="w-full rounded border border-outline-variant bg-surface-container-low pl-9 pr-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+              </label>
+
+              {loginError && (
+                <div className="flex items-center gap-2 rounded bg-error-container border border-error/30 px-3 py-2 text-xs font-semibold text-on-error-container">
+                  <AlertTriangle className="w-4 h-4 shrink-0 text-error" />
+                  <span>{loginError}</span>
+                </div>
+              )}
+
+              <button
+                type="submit"
+                disabled={loginLoading || !loginPwd}
+                className="w-full py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container text-sm font-bold transition-colors disabled:opacity-50"
+              >
+                {loginLoading ? "驗證中..." : "登入系統管理後台"}
+              </button>
+
+              <div className="pt-2 text-center">
+                <Link
+                  href="/"
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-on-surface-variant hover:text-primary"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  返回首頁
+                </Link>
+              </div>
+            </form>
+          </div>
+        </main>
+
+        <AppFooter />
+      </div>
+    );
+  }
+
+  // =========================================================================
+  // AUTHENTICATED ADMIN DASHBOARD VIEW
+  // =========================================================================
+  return (
+    <div className="min-h-screen flex flex-col bg-surface-container text-on-surface">
+      <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
+        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <Link href="/" title="返回首頁">
+              <ClubSealLogo size="sm" />
+            </Link>
+            <div className="flex items-center gap-2">
+              <h1 className="font-display font-extrabold text-base sm:text-lg text-on-surface">
+                系統管理後台
+              </h1>
+              <span className="px-2 py-0.5 rounded-sm bg-primary text-on-primary font-mono text-[10px] font-bold">
+                ADMIN
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <AppearanceControls compact />
+            <button
+              type="button"
+              onClick={() => void loadAdminData()}
+              disabled={loadingSessions}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface"
+            >
+              <RefreshCw
+                className={`w-3.5 h-3.5 ${loadingSessions ? "animate-spin" : ""}`}
+              />
+              重新整理
+            </button>
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1 px-3 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface"
+            >
+              返回首頁
+            </Link>
+            <button
+              type="button"
+              onClick={handleLogout}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded bg-error-container text-on-error-container border border-error/30 text-xs font-bold hover:opacity-90"
+            >
+              <LogOut className="w-3.5 h-3.5" />
+              登出
+            </button>
+          </div>
+        </div>
+
+        {/* Admin Sub-tabs */}
+        <div className="border-t border-outline-variant bg-surface-container-low">
+          <div
+            role="tablist"
+            aria-label="管理後台分頁"
+            className="max-w-[1400px] mx-auto px-4 sm:px-6 flex items-center gap-6 overflow-x-auto"
+          >
+            {[
+              {
+                id: "sessions" as AdminTab,
+                label: `全部賽事 Session (${sessions.length})`,
+                icon: Database,
+              },
+              {
+                id: "settings" as AdminTab,
+                label: "系統功能開關與查詢頻率",
+                icon: SlidersHorizontal,
+              },
+              {
+                id: "security" as AdminTab,
+                label: "後台密碼安全",
+                icon: KeyRound,
+              },
+            ].map((t) => {
+              const Icon = t.icon;
+              const active = activeTab === t.id;
+              return (
+                <button
+                  key={t.id}
+                  role="tab"
+                  type="button"
+                  aria-selected={active}
+                  onClick={() => setActiveTab(t.id)}
+                  className={`inline-flex items-center gap-1.5 py-2.5 border-b-2 text-xs sm:text-sm font-semibold whitespace-nowrap transition-colors ${
+                    active
+                      ? "border-primary text-primary"
+                      : "border-transparent text-on-surface-variant hover:text-on-surface"
+                  }`}
+                >
+                  <Icon className="w-4 h-4" />
+                  {t.label}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      </header>
+
+      <main className="flex-1 max-w-[1360px] w-full mx-auto px-4 sm:px-6 py-6 space-y-5">
+        {toast && (
+          <div
+            className={`rounded-lg border px-4 py-3 text-xs font-bold flex items-center gap-2 ${
+              toast.ok
+                ? "bg-success-container border-tertiary/40 text-on-success-container"
+                : "bg-error-container border-error/40 text-on-error-container"
+            }`}
+          >
+            {toast.ok ? (
+              <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+            ) : (
+              <AlertTriangle className="w-4 h-4 text-error shrink-0" />
+            )}
+            <span>{toast.text}</span>
+          </div>
+        )}
+
+        {/* KPI Summary Strip */}
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
+            <div className="text-xs text-on-surface-variant">雲端賽事總數</div>
+            <div className="font-mono text-2xl font-black text-on-surface mt-1 tabular-nums">
+              {sessions.length}
+            </div>
+          </div>
+          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
+            <div className="text-xs text-on-surface-variant">累計參賽選手數</div>
+            <div className="font-mono text-2xl font-black text-secondary mt-1 tabular-nums">
+              {totalParticipants}
+            </div>
+          </div>
+          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
+            <div className="text-xs text-on-surface-variant">首頁 Live Preview</div>
+            <div className="font-display text-lg font-extrabold mt-1.5 text-primary">
+              {settings.showHomeLivePreview ? "開啟中" : "已隱藏"}
+            </div>
+          </div>
+          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
+            <div className="text-xs text-on-surface-variant">公開頁查詢後端頻率</div>
+            <div className="font-mono text-2xl font-black text-tertiary mt-1 tabular-nums">
+              {settings.livePollIntervalSeconds}s
+            </div>
+          </div>
+        </div>
+
+        {/* TAB 1: SESSIONS LIST */}
+        {activeTab === "sessions" && (
+          <section className="rounded-lg border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden">
+            <div className="p-4 border-b border-outline-variant flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-display font-bold text-base text-on-surface">
+                  全部賽事 Session 管理清單
+                </h2>
+                <p className="text-xs text-on-surface-variant">
+                  可檢視各場賽事網址、建立時間、反查／重設密碼、免密碼一鍵進入編輯或永久刪除
+                </p>
+              </div>
+
+              <div className="relative flex items-center">
+                <Search className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="搜尋賽事名稱或網址代號..."
+                  className="w-60 rounded border border-outline-variant bg-surface-container-low pl-9 pr-3 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+
+            {loadingSessions && sessions.length === 0 ? (
+              <div className="p-10 text-center text-sm text-on-surface-variant">
+                讀取雲端賽事清單中...
+              </div>
+            ) : filteredSessions.length === 0 ? (
+              <div className="p-10 text-center text-sm text-on-surface-variant">
+                目前沒有符合條件的賽事 Session。
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-surface-container-low border-b border-outline-variant text-on-surface-variant">
+                      <th className="py-3 px-4 font-bold">賽事名稱與標題</th>
+                      <th className="py-3 px-4 font-bold">獨立網址</th>
+                      <th className="py-3 px-4 font-bold">建立／更新時間</th>
+                      <th className="py-3 px-4 font-bold">管理者密碼</th>
+                      <th className="py-3 px-4 font-bold text-right">管理操作</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-outline-variant">
+                    {filteredSessions.map((row) => {
+                      const revealed = Boolean(revealedSlugs[row.slug]);
+                      const isBusy = busySlug === row.slug;
+                      const fullUrl =
+                        typeof window !== "undefined"
+                          ? `${window.location.origin}${row.url}`
+                          : `https://happytt.vercel.app${row.url}`;
+
+                      return (
+                        <tr
+                          key={row.slug}
+                          className="hover:bg-surface-container-low/60 transition-colors"
+                        >
+                          <td className="py-3.5 px-4 align-top max-w-[280px]">
+                            <div className="font-bold text-sm text-on-surface truncate">
+                              {row.title}
+                            </div>
+                            {row.subtitle && (
+                              <div className="text-[11px] text-on-surface-variant truncate mt-0.5">
+                                {row.subtitle}
+                              </div>
+                            )}
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                              <span className="px-1.5 py-0.5 rounded-sm bg-surface-container text-on-surface">
+                                {row.mode === "doubles" ? "雙打" : "單打"}
+                              </span>
+                              <span className="px-1.5 py-0.5 rounded-sm bg-surface-container text-on-surface-variant">
+                                {row.participantCount} 人 · {row.groupCount} 組 ·{" "}
+                                {row.bracketSize} 強
+                              </span>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                            <div className="flex items-center gap-1.5">
+                              <Link
+                                href={row.url}
+                                target="_blank"
+                                className="inline-flex items-center gap-1 font-mono font-bold text-primary hover:underline"
+                              >
+                                {row.url}
+                                <ExternalLink className="w-3 h-3" />
+                              </Link>
+                              <button
+                                type="button"
+                                onClick={() => handleCopy(`url:${row.slug}`, fullUrl)}
+                                title="複製完整網址"
+                                className="p-1 rounded hover:bg-surface-container text-on-surface-variant"
+                              >
+                                {copiedKey === `url:${row.slug}` ? (
+                                  <Check className="w-3.5 h-3.5 text-primary" />
+                                ) : (
+                                  <Copy className="w-3.5 h-3.5" />
+                                )}
+                              </button>
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap font-mono text-[11px] text-on-surface-variant tabular-nums">
+                            <div>
+                              建立：{new Date(row.createdAt).toLocaleString("zh-TW")}
+                            </div>
+                            <div className="mt-0.5 opacity-80">
+                              更新：{new Date(row.updatedAt).toLocaleString("zh-TW")}
+                            </div>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap">
+                            {row.hasRecoverablePassword ? (
+                              <div className="flex items-center gap-1.5">
+                                <span
+                                  data-testid={`pwd-value-${row.slug}`}
+                                  className="font-mono px-2 py-1 rounded-sm bg-surface-container border border-outline-variant text-on-surface font-bold"
+                                >
+                                  {revealed ? row.password : "••••••••"}
+                                </span>
+                                <button
+                                  type="button"
+                                  onClick={() =>
+                                    setRevealedSlugs((prev) => ({
+                                      ...prev,
+                                      [row.slug]: !prev[row.slug],
+                                    }))
+                                  }
+                                  className="inline-flex items-center gap-1 px-2 py-1 rounded-sm border border-outline-variant bg-surface-container-lowest hover:border-primary text-[11px] font-semibold text-on-surface"
+                                >
+                                  {revealed ? (
+                                    <>
+                                      <EyeOff className="w-3.5 h-3.5" />
+                                      隱藏密碼
+                                    </>
+                                  ) : (
+                                    <>
+                                      <Eye className="w-3.5 h-3.5 text-secondary" />
+                                      顯示密碼
+                                    </>
+                                  )}
+                                </button>
+                                {revealed && row.password && (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      handleCopy(`pwd:${row.slug}`, row.password!)
+                                    }
+                                    title="複製密碼"
+                                    className="p-1 rounded hover:bg-surface-container text-on-surface-variant"
+                                  >
+                                    {copiedKey === `pwd:${row.slug}` ? (
+                                      <Check className="w-3.5 h-3.5 text-primary" />
+                                    ) : (
+                                      <Copy className="w-3.5 h-3.5" />
+                                    )}
+                                  </button>
+                                )}
+                              </div>
+                            ) : (
+                              <div className="flex items-center gap-1.5">
+                                <span className="text-[11px] text-on-surface-variant italic">
+                                  舊版雜湊無法反查
+                                </span>
+                              </div>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setResetTarget(row);
+                                setResetPwdInput("");
+                              }}
+                              className="mt-1 inline-flex items-center gap-1 text-[11px] font-semibold text-tertiary hover:underline"
+                            >
+                              <KeyRound className="w-3 h-3" />
+                              重設密碼
+                            </button>
+                          </td>
+
+                          <td className="py-3.5 px-4 align-top whitespace-nowrap text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleImpersonateEdit(row.slug)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold disabled:opacity-50"
+                              >
+                                <Pencil className="w-3.5 h-3.5" />
+                                修改賽程
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => {
+                                  setRenameTarget(row);
+                                  setRenameTitle(row.title);
+                                  setRenameSubtitle(row.subtitle);
+                                }}
+                                className="px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface"
+                              >
+                                改標題
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isBusy}
+                                onClick={() => handleDeleteSession(row)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded border border-error/40 bg-error-container text-on-error-container hover:opacity-90 text-xs font-bold disabled:opacity-50"
+                              >
+                                <Trash2 className="w-3.5 h-3.5" />
+                                刪除
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* TAB 2: SYSTEM FEATURE FLAGS & POLLING FREQUENCY */}
+        {activeTab === "settings" && (
+          <form
+            onSubmit={handleSaveSettings}
+            className="max-w-3xl rounded-lg border border-outline-variant bg-surface-container-lowest p-6 paper-shadow space-y-6"
+          >
+            <div>
+              <h2 className="font-display font-extrabold text-lg text-on-surface">
+                系統功能開關與後端查詢頻率
+              </h2>
+              <p className="text-xs text-on-surface-variant mt-0.5">
+                儲存後將立即套用至全站首頁、所有賽事檢視頁與社群分享預覽端點。
+              </p>
+            </div>
+
+            <div className="space-y-3">
+              {/* Toggle 1: Home Live Preview */}
+              <label className="flex items-start justify-between gap-4 rounded border border-outline-variant bg-surface-container-low p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold text-on-surface">
+                    首頁顯示「LIVE PREVIEW」範例賽程預覽圖
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    開啟時於首頁左側展示 8 強互動視覺範例卡；關閉時首頁改為精簡直達建立賽事版面。
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.showHomeLivePreview}
+                  onChange={(e) =>
+                    setSettings({ ...settings, showHomeLivePreview: e.target.checked })
+                  }
+                  className="mt-1 w-5 h-5 accent-primary shrink-0"
+                />
+              </label>
+
+              {/* Toggle 2: Auto Refresh Default */}
+              <label className="flex items-start justify-between gap-4 rounded border border-outline-variant bg-surface-container-low p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold text-on-surface">
+                    公開檢視頁預設開啟自動定期查詢賽況
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    關閉時球友仍可手動重新整理或點擊開啟同步，適合極致省流情境。
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.enableAutoRefreshDefault}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      enableAutoRefreshDefault: e.target.checked,
+                    })
+                  }
+                  className="mt-1 w-5 h-5 accent-primary shrink-0"
+                />
+              </label>
+
+              {/* Query Frequency Control */}
+              <div className="rounded border border-outline-variant bg-surface-container-low p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Radio className="w-4 h-4 text-tertiary" />
+                    <span className="text-sm font-bold text-on-surface">
+                      公開檢視頁向後端查詢賽況的頻率（秒）
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <input
+                      type="number"
+                      aria-label="向後端查詢頻率（秒）"
+                      min={5}
+                      max={300}
+                      value={settings.livePollIntervalSeconds}
+                      onChange={(e) =>
+                        setSettings({
+                          ...settings,
+                          livePollIntervalSeconds: Math.min(
+                            300,
+                            Math.max(5, Number(e.target.value) || 20)
+                          ),
+                        })
+                      }
+                      className="w-20 rounded border border-outline-variant bg-surface-container-lowest px-2.5 py-1 text-center font-mono font-bold text-sm text-primary"
+                    />
+                    <span className="text-xs text-on-surface-variant">秒 / 次</span>
+                  </div>
+                </div>
+
+                <input
+                  type="range"
+                  min={5}
+                  max={180}
+                  step={5}
+                  value={Math.min(180, settings.livePollIntervalSeconds)}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      livePollIntervalSeconds: Number(e.target.value),
+                    })
+                  }
+                  className="w-full accent-primary"
+                />
+
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap gap-1.5">
+                    {[10, 20, 30, 60, 120].map((sec) => (
+                      <button
+                        key={sec}
+                        type="button"
+                        onClick={() =>
+                          setSettings({ ...settings, livePollIntervalSeconds: sec })
+                        }
+                        className={`px-2.5 py-1 rounded-sm font-mono text-xs font-bold border ${
+                          settings.livePollIntervalSeconds === sec
+                            ? "bg-primary text-on-primary border-primary"
+                            : "bg-surface-container-lowest border-outline-variant text-on-surface-variant"
+                        }`}
+                      >
+                        {sec} 秒
+                      </button>
+                    ))}
+                  </div>
+                  <span className="text-[11px] text-on-surface-variant">
+                    建議設為 20～60 秒（已搭配 CDN 15 秒邊緣快取合併多人查詢）
+                  </span>
+                </div>
+              </div>
+
+              {/* Toggle 3: Public Creation */}
+              <label className="flex items-start justify-between gap-4 rounded border border-outline-variant bg-surface-container-low p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold text-on-surface">
+                    開放首頁讓訪客建立新賽事
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    關閉後一般訪客無法建立新賽程（僅能瀏覽現有網址）；已登入後台的系統管理員仍可建立。
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.enablePublicCreation}
+                  onChange={(e) =>
+                    setSettings({ ...settings, enablePublicCreation: e.target.checked })
+                  }
+                  className="mt-1 w-5 h-5 accent-primary shrink-0"
+                />
+              </label>
+
+              {/* Toggle 4: Dynamic OG Bracket Preview */}
+              <label className="flex items-start justify-between gap-4 rounded border border-outline-variant bg-surface-container-low p-4 cursor-pointer">
+                <div>
+                  <div className="text-sm font-bold text-on-surface">
+                    LINE / Facebook 網址預覽圖直接繪製即時賽程樹狀圖
+                  </div>
+                  <p className="text-xs text-on-surface-variant mt-0.5">
+                    關閉時改回傳輕量賽事封面卡，節省動態繪圖資源。
+                  </p>
+                </div>
+                <input
+                  type="checkbox"
+                  checked={settings.enableOgBracketPreview}
+                  onChange={(e) =>
+                    setSettings({
+                      ...settings,
+                      enableOgBracketPreview: e.target.checked,
+                    })
+                  }
+                  className="mt-1 w-5 h-5 accent-primary shrink-0"
+                />
+              </label>
+
+              {/* Site-wide Announcement */}
+              <div className="rounded border border-outline-variant bg-surface-container-low p-4 space-y-2">
+                <label className="block text-sm font-bold text-on-surface">
+                  全站頂部公告橫幅（選填，留空則不顯示）
+                </label>
+                <input
+                  type="text"
+                  maxLength={240}
+                  value={settings.siteAnnouncement}
+                  onChange={(e) =>
+                    setSettings({ ...settings, siteAnnouncement: e.target.value })
+                  }
+                  placeholder="例如：本週五 19:30 快樂小週末菁英賽準時報到，請攜帶球拍！"
+                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+              </div>
+            </div>
+
+            <div className="flex justify-end pt-2">
+              <button
+                type="submit"
+                disabled={savingSettings}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container text-sm font-bold disabled:opacity-50"
+              >
+                <Save className="w-4 h-4" />
+                {savingSettings ? "儲存中..." : "儲存系統功能設定"}
+              </button>
+            </div>
+          </form>
+        )}
+
+        {/* TAB 3: ADMIN PASSWORD SECURITY */}
+        {activeTab === "security" && (
+          <form
+            onSubmit={handleChangeAdminPassword}
+            className="max-w-xl rounded-lg border border-outline-variant bg-surface-container-lowest p-6 paper-shadow space-y-4"
+          >
+            <div className="flex items-center gap-2">
+              <KeyRound className="w-5 h-5 text-primary" />
+              <h2 className="font-display font-extrabold text-lg text-on-surface">
+                修改系統管理後台密碼
+              </h2>
+            </div>
+            <p className="text-xs text-on-surface-variant leading-relaxed">
+              修改後將以 scrypt 雜湊儲存於雲端設定並優先於環境變數生效，同時自動登出其他已登入裝置。
+            </p>
+            <div className="space-y-3">
+              <input
+                type="password"
+                required
+                value={curAdminPwd}
+                onChange={(e) => setCurAdminPwd(e.target.value)}
+                placeholder="目前後台管理密碼"
+                className="w-full rounded border border-outline-variant bg-surface-container-low px-3.5 py-2 text-sm text-on-surface"
+              />
+              <input
+                type="password"
+                required
+                minLength={6}
+                value={newAdminPwd}
+                onChange={(e) => setNewAdminPwd(e.target.value)}
+                placeholder="新後台管理密碼（至少 6 碼）"
+                className="w-full rounded border border-outline-variant bg-surface-container-low px-3.5 py-2 text-sm text-on-surface"
+              />
+            </div>
+            <button
+              type="submit"
+              disabled={changingAdminPwd}
+              className="px-5 py-2 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold disabled:opacity-50"
+            >
+              {changingAdminPwd ? "更新中..." : "更新後台管理密碼"}
+            </button>
+          </form>
+        )}
+      </main>
+
+      {/* Reset Tournament Password Modal */}
+      {resetTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleConfirmResetPassword}
+            className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow overflow-hidden"
+          >
+            <div className="px-5 py-4 bg-primary text-on-primary font-display font-bold text-base">
+              重設賽事密碼 — {resetTarget.title}
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-on-surface-variant">
+                重設後，該賽事（<code>{resetTarget.url}</code>）將改用新密碼，並加密保存供管理員日後查詢。
+              </p>
+              <input
+                type="text"
+                required
+                minLength={4}
+                autoFocus
+                value={resetPwdInput}
+                onChange={(e) => setResetPwdInput(e.target.value)}
+                placeholder="輸入新密碼（至少 4 碼）"
+                className="w-full rounded border border-outline-variant bg-surface-container-low px-3 py-2 text-sm font-mono text-on-surface"
+              />
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setResetTarget(null)}
+                  className="px-4 py-2 rounded border border-outline-variant text-xs font-semibold text-on-surface-variant"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded bg-primary text-on-primary text-xs font-bold"
+                >
+                  確認重設
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      {/* Rename Tournament Modal */}
+      {renameTarget && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+          <form
+            onSubmit={handleConfirmRename}
+            className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow overflow-hidden"
+          >
+            <div className="px-5 py-4 bg-primary text-on-primary font-display font-bold text-base">
+              修改賽事名稱 — {renameTarget.url}
+            </div>
+            <div className="p-5 space-y-3">
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1">
+                  賽事主標題
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={renameTitle}
+                  onChange={(e) => setRenameTitle(e.target.value)}
+                  className="w-full rounded border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-semibold text-on-surface mb-1">
+                  副標題（選填）
+                </label>
+                <input
+                  type="text"
+                  value={renameSubtitle}
+                  onChange={(e) => setRenameSubtitle(e.target.value)}
+                  className="w-full rounded border border-outline-variant bg-surface-container-low px-3 py-2 text-sm text-on-surface"
+                />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button
+                  type="button"
+                  onClick={() => setRenameTarget(null)}
+                  className="px-4 py-2 rounded border border-outline-variant text-xs font-semibold text-on-surface-variant"
+                >
+                  取消
+                </button>
+                <button
+                  type="submit"
+                  className="px-4 py-2 rounded bg-primary text-on-primary text-xs font-bold"
+                >
+                  儲存標題
+                </button>
+              </div>
+            </div>
+          </form>
+        </div>
+      )}
+
+      <AppFooter />
+    </div>
+  );
+}

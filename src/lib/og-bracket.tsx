@@ -1544,10 +1544,15 @@ function renderCoverOg(
 
 export function renderTournamentOgElement(
   data: TournamentData,
-  slug: string
+  slug: string,
+  forceCover = false
 ): React.ReactElement {
   const theme =
     BRACKET_THEMES[data.display.theme] ?? BRACKET_THEMES["arena-crimson"];
+
+  if (forceCover) {
+    return renderCoverOg(data, theme, slug);
+  }
 
   // 1. If the knockout bracket already has players/matches configured -> show the live bracket tree!
   if (isBracketConfigured(data.brackets.main)) {

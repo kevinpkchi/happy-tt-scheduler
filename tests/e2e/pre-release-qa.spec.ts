@@ -286,4 +286,74 @@ test.describe("Happy TT Scheduler — Pre-Release QA Suite", () => {
       expect(buf[3]).toBe(0x47);
     }
   });
+
+  test("7. Admin Dashboard (/admin): auth guard, session list, reveal password, impersonate edit, feature flags & delete", async ({
+    page,
+    request,
+  }) => {
+    // 1. Unauthenticated /api/admin/sessions MUST return 401
+    const unauthRes = await request.get("/api/admin/sessions");
+    expect(unauthRes.status()).toBe(401);
+
+    // Create a fresh session with a known password so we can inspect/manage/delete it in /admin
+    await page.goto("/");
+    await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.getByPlaceholder("2026快樂小週末菁英賽成績").fill("後台管理實測賽");
+    await page.locator('input[type="password"]').fill("club9876");
+    await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+    const createdSlug = page.url().split("/t/")[1];
+    // Lock edit cookie on this session first to prove Admin impersonation truly unlocks it
+    await page.getByRole("button", { name: /編輯中/ }).click();
+
+    // 2. Navigate to /admin -> reject wrong password -> sign in with admin password
+    await page.goto("/admin");
+    await expect(page.getByRole("heading", { name: "系統管理後台登入" })).toBeVisible();
+    await page.getByPlaceholder("請輸入後台管理密碼...").fill("wrong-admin-pwd");
+    await page.getByRole("button", { name: "登入系統管理後台" }).click();
+    await expect(page.getByText(/管理密碼錯誤/)).toBeVisible();
+
+    await page.getByPlaceholder("請輸入後台管理密碼...").fill("admin1234");
+    await page.getByRole("button", { name: "登入系統管理後台" }).click();
+    await expect(page.getByRole("heading", { name: "全部賽事 Session 管理清單" })).toBeVisible();
+
+    // 3. Verify our created session appears with title, URL, and revealable password
+    const targetRow = page.locator("tr", { hasText: createdSlug });
+    await expect(targetRow).toBeVisible();
+    await expect(targetRow).toContainText("後台管理實測賽");
+    await targetRow.getByRole("button", { name: "顯示密碼" }).click();
+    await expect(page.getByTestId(`pwd-value-${createdSlug}`)).toHaveText("club9876");
+
+    // 4. Test system feature switches: disable Home Live Preview & change poll interval to 45s
+    await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
+    await page.getByText("首頁顯示「LIVE PREVIEW」範例賽程預覽圖").click();
+    await page.getByLabel("向後端查詢頻率（秒）").fill("45");
+    await page.getByRole("button", { name: "儲存系統功能設定" }).click();
+    await expect(page.getByText(/已儲存並即時生效/)).toBeVisible();
+
+    // Verify homepage now hides LIVE PREVIEW
+    await page.goto("/");
+    await expect(page.getByText("LIVE PREVIEW")).toHaveCount(0);
+
+    // Restore Home Live Preview to ON & verify
+    await page.goto("/admin");
+    await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
+    await page.getByText("首頁顯示「LIVE PREVIEW」範例賽程預覽圖").click();
+    await page.getByRole("button", { name: "儲存系統功能設定" }).click();
+    await expect(page.getByText(/已儲存並即時生效/)).toBeVisible();
+
+    // 5. One-click impersonate "修改賽程" opens /t/<slug> already unlocked
+    await page.getByRole("tab", { name: /全部賽事 Session/ }).click();
+    await page.locator("tr", { hasText: createdSlug }).getByRole("button", { name: "修改賽程" }).click();
+    await page.waitForURL(new RegExp(`/t/${createdSlug}$`));
+    await expect(page.getByRole("button", { name: /編輯中/ })).toBeVisible();
+
+    // 6. Delete the test session from /admin and verify it returns 404
+    await page.goto("/admin");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("tr", { hasText: createdSlug }).getByRole("button", { name: "刪除" }).click();
+    await expect(page.locator("tr", { hasText: createdSlug })).toHaveCount(0);
+    const deletedCheck = await request.get(`/api/tournaments/${createdSlug}`);
+    expect(deletedCheck.status()).toBe(404);
+  });
 });

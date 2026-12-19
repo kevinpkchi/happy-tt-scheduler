@@ -1,16 +1,28 @@
 import { neon, NeonQueryFunction } from "@neondatabase/serverless";
-import { del, get as blobGet, put as blobPut } from "@vercel/blob";
+import { del, get as blobGet, list as blobList, put as blobPut } from "@vercel/blob";
 import crypto from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import { TournamentData } from "@/types/tournament";
+import {
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+  SystemSettingsSchema,
+  TournamentData,
+} from "@/types/tournament";
 
 export interface StoredTournament {
   slug: string;
   title: string;
   passwordHash: string;
+  passwordEncrypted?: string;
   data: TournamentData;
   createdAt: string;
+  updatedAt: string;
+}
+
+export interface StoredSystemConfig {
+  settings: SystemSettings;
+  adminPasswordHash?: string;
   updatedAt: string;
 }
 
@@ -24,6 +36,7 @@ export interface AuthAttemptRecord {
 interface LocalStoreFile {
   tournaments: Record<string, StoredTournament>;
   authAttempts: Record<string, AuthAttemptRecord>;
+  systemConfig?: StoredSystemConfig;
 }
 
 function getLocalStorePath(): string {
@@ -68,10 +81,15 @@ async function ensurePostgresSchema(): Promise<void> {
           slug TEXT PRIMARY KEY,
           title TEXT NOT NULL,
           password_hash TEXT NOT NULL,
+          password_encrypted TEXT,
           data JSONB NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
+      `;
+      await sql`
+        ALTER TABLE tournaments
+        ADD COLUMN IF NOT EXISTS password_encrypted TEXT
       `;
       await sql`
         CREATE TABLE IF NOT EXISTS auth_attempts (
@@ -79,6 +97,14 @@ async function ensurePostgresSchema(): Promise<void> {
           failed_count INTEGER NOT NULL DEFAULT 0,
           first_failed_at BIGINT NOT NULL,
           locked_until BIGINT NOT NULL DEFAULT 0
+        )
+      `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS system_config (
+          id TEXT PRIMARY KEY,
+          settings JSONB NOT NULL,
+          admin_password_hash TEXT,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
     })().catch((err) => {
@@ -101,6 +127,8 @@ function authAttemptBlobPath(attemptKey: string): string {
   const digest = crypto.createHash("sha256").update(attemptKey).digest("hex");
   return `auth-attempts/${digest}.json`;
 }
+
+const SYSTEM_CONFIG_BLOB_PATH = "system/config.json";
 
 async function blobReadJson<T>(pathname: string): Promise<T | null> {
   try {
@@ -158,6 +186,7 @@ function readLocalStore(): LocalStoreFile {
     return {
       tournaments: parsed.tournaments ?? {},
       authAttempts: parsed.authAttempts ?? {},
+      systemConfig: parsed.systemConfig,
     };
   } catch {
     return { tournaments: {}, authAttempts: {} };
@@ -181,7 +210,7 @@ export async function dbGetTournament(slug: string): Promise<StoredTournament | 
     await ensurePostgresSchema();
     const sql = getSql();
     const rows = await sql`
-      SELECT slug, title, password_hash, data, created_at, updated_at
+      SELECT slug, title, password_hash, password_encrypted, data, created_at, updated_at
       FROM tournaments
       WHERE slug = ${slug}
       LIMIT 1
@@ -192,6 +221,7 @@ export async function dbGetTournament(slug: string): Promise<StoredTournament | 
       slug: String(row.slug),
       title: String(row.title),
       passwordHash: String(row.password_hash),
+      passwordEncrypted: row.password_encrypted ? String(row.password_encrypted) : undefined,
       data: (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as TournamentData,
       createdAt: new Date(row.created_at as string).toISOString(),
       updatedAt: new Date(row.updated_at as string).toISOString(),
@@ -210,6 +240,7 @@ export async function dbCreateTournament(input: {
   slug: string;
   title: string;
   passwordHash: string;
+  passwordEncrypted?: string;
   data: TournamentData;
 }): Promise<StoredTournament> {
   const now = new Date().toISOString();
@@ -219,13 +250,14 @@ export async function dbCreateTournament(input: {
     const sql = getSql();
     const jsonData = JSON.stringify(input.data);
     await sql`
-      INSERT INTO tournaments (slug, title, password_hash, data, created_at, updated_at)
-      VALUES (${input.slug}, ${input.title}, ${input.passwordHash}, ${jsonData}::jsonb, NOW(), NOW())
+      INSERT INTO tournaments (slug, title, password_hash, password_encrypted, data, created_at, updated_at)
+      VALUES (${input.slug}, ${input.title}, ${input.passwordHash}, ${input.passwordEncrypted ?? null}, ${jsonData}::jsonb, NOW(), NOW())
     `;
     return {
       slug: input.slug,
       title: input.title,
       passwordHash: input.passwordHash,
+      passwordEncrypted: input.passwordEncrypted,
       data: input.data,
       createdAt: now,
       updatedAt: now,
@@ -242,6 +274,7 @@ export async function dbCreateTournament(input: {
       slug: input.slug,
       title: input.title,
       passwordHash: input.passwordHash,
+      passwordEncrypted: input.passwordEncrypted,
       data: input.data,
       createdAt: now,
       updatedAt: now,
@@ -258,6 +291,7 @@ export async function dbCreateTournament(input: {
     slug: input.slug,
     title: input.title,
     passwordHash: input.passwordHash,
+    passwordEncrypted: input.passwordEncrypted,
     data: input.data,
     createdAt: now,
     updatedAt: now,
@@ -325,14 +359,17 @@ export async function dbUpdateTournament(
 
 export async function dbUpdateTournamentPassword(
   slug: string,
-  newPasswordHash: string
+  newPasswordHash: string,
+  newPasswordEncrypted?: string
 ): Promise<boolean> {
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
     const rows = await sql`
       UPDATE tournaments
-      SET password_hash = ${newPasswordHash}, updated_at = NOW()
+      SET password_hash = ${newPasswordHash},
+          password_encrypted = ${newPasswordEncrypted ?? null},
+          updated_at = NOW()
       WHERE slug = ${slug}
       RETURNING slug
     `;
@@ -346,6 +383,7 @@ export async function dbUpdateTournamentPassword(
     await blobWriteJson(pathname, {
       ...existing,
       passwordHash: newPasswordHash,
+      passwordEncrypted: newPasswordEncrypted,
       updatedAt: new Date().toISOString(),
     });
     return true;
@@ -354,9 +392,191 @@ export async function dbUpdateTournamentPassword(
   const store = readLocalStore();
   if (!store.tournaments[slug]) return false;
   store.tournaments[slug].passwordHash = newPasswordHash;
+  store.tournaments[slug].passwordEncrypted = newPasswordEncrypted;
   store.tournaments[slug].updatedAt = new Date().toISOString();
   writeLocalStore(store);
   return true;
+}
+
+export async function dbListTournaments(): Promise<StoredTournament[]> {
+  if (isPostgresConfigured()) {
+    await ensurePostgresSchema();
+    const sql = getSql();
+    const rows = await sql`
+      SELECT slug, title, password_hash, password_encrypted, data, created_at, updated_at
+      FROM tournaments
+      ORDER BY created_at DESC
+      LIMIT 500
+    `;
+    return rows.map((row) => ({
+      slug: String(row.slug),
+      title: String(row.title),
+      passwordHash: String(row.password_hash),
+      passwordEncrypted: row.password_encrypted ? String(row.password_encrypted) : undefined,
+      data: (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as TournamentData,
+      createdAt: new Date(row.created_at as string).toISOString(),
+      updatedAt: new Date(row.updated_at as string).toISOString(),
+    }));
+  }
+
+  if (isBlobConfigured()) {
+    const allBlobs: string[] = [];
+    let cursor: string | undefined;
+    do {
+      const page = await blobList({
+        prefix: "tournaments/",
+        cursor,
+        limit: 100,
+      });
+      for (const b of page.blobs) {
+        if (b.pathname.endsWith(".json")) {
+          allBlobs.push(b.pathname);
+        }
+      }
+      cursor = page.hasMore ? page.cursor : undefined;
+    } while (cursor && allBlobs.length < 500);
+
+    const records = await Promise.all(
+      allBlobs.map((pathname) => blobReadJson<StoredTournament>(pathname))
+    );
+    return records
+      .filter((r): r is StoredTournament => Boolean(r))
+      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+  }
+
+  const store = readLocalStore();
+  return Object.values(store.tournaments).sort(
+    (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+  );
+}
+
+export async function dbDeleteTournament(slug: string): Promise<boolean> {
+  if (isPostgresConfigured()) {
+    await ensurePostgresSchema();
+    const sql = getSql();
+    const rows = await sql`
+      DELETE FROM tournaments WHERE slug = ${slug} RETURNING slug
+    `;
+    return rows.length > 0;
+  }
+
+  if (isBlobConfigured()) {
+    const pathname = tournamentBlobPath(slug);
+    const existing = await blobReadJson<StoredTournament>(pathname);
+    if (!existing) return false;
+    await blobDeleteQuiet(pathname);
+    return true;
+  }
+
+  const store = readLocalStore();
+  if (!store.tournaments[slug]) return false;
+  delete store.tournaments[slug];
+  writeLocalStore(store);
+  return true;
+}
+
+function normalizeSystemSettings(raw: unknown): SystemSettings {
+  const parsed = SystemSettingsSchema.safeParse(raw ?? {});
+  return parsed.success ? parsed.data : { ...DEFAULT_SYSTEM_SETTINGS };
+}
+
+export async function dbGetSystemConfig(): Promise<StoredSystemConfig> {
+  const fallback: StoredSystemConfig = {
+    settings: { ...DEFAULT_SYSTEM_SETTINGS },
+    updatedAt: new Date(0).toISOString(),
+  };
+
+  try {
+    if (isPostgresConfigured()) {
+      await ensurePostgresSchema();
+      const sql = getSql();
+      const rows = await sql`
+        SELECT settings, admin_password_hash, updated_at
+        FROM system_config
+        WHERE id = 'global'
+        LIMIT 1
+      `;
+      if (rows.length === 0) return fallback;
+      const row = rows[0];
+      const parsedSettings =
+        typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings;
+      return {
+        settings: normalizeSystemSettings(parsedSettings),
+        adminPasswordHash: row.admin_password_hash
+          ? String(row.admin_password_hash)
+          : undefined,
+        updatedAt: new Date(row.updated_at as string).toISOString(),
+      };
+    }
+
+    if (isBlobConfigured()) {
+      const stored = await blobReadJson<StoredSystemConfig>(SYSTEM_CONFIG_BLOB_PATH);
+      if (!stored) return fallback;
+      return {
+        settings: normalizeSystemSettings(stored.settings),
+        adminPasswordHash: stored.adminPasswordHash,
+        updatedAt: stored.updatedAt || fallback.updatedAt,
+      };
+    }
+
+    const store = readLocalStore();
+    if (!store.systemConfig) return fallback;
+    return {
+      settings: normalizeSystemSettings(store.systemConfig.settings),
+      adminPasswordHash: store.systemConfig.adminPasswordHash,
+      updatedAt: store.systemConfig.updatedAt || fallback.updatedAt,
+    };
+  } catch (err) {
+    console.warn("[dbGetSystemConfig] fallback to defaults:", err);
+    return fallback;
+  }
+}
+
+export async function dbGetSystemSettings(): Promise<SystemSettings> {
+  const cfg = await dbGetSystemConfig();
+  return cfg.settings;
+}
+
+export async function dbSaveSystemConfig(update: {
+  settings?: SystemSettings;
+  adminPasswordHash?: string;
+}): Promise<StoredSystemConfig> {
+  const current = await dbGetSystemConfig();
+  const next: StoredSystemConfig = {
+    settings: update.settings
+      ? normalizeSystemSettings(update.settings)
+      : current.settings,
+    adminPasswordHash:
+      update.adminPasswordHash !== undefined
+        ? update.adminPasswordHash
+        : current.adminPasswordHash,
+    updatedAt: new Date().toISOString(),
+  };
+
+  if (isPostgresConfigured()) {
+    await ensurePostgresSchema();
+    const sql = getSql();
+    const jsonSettings = JSON.stringify(next.settings);
+    await sql`
+      INSERT INTO system_config (id, settings, admin_password_hash, updated_at)
+      VALUES ('global', ${jsonSettings}::jsonb, ${next.adminPasswordHash ?? null}, NOW())
+      ON CONFLICT (id) DO UPDATE SET
+        settings = EXCLUDED.settings,
+        admin_password_hash = EXCLUDED.admin_password_hash,
+        updated_at = NOW()
+    `;
+    return next;
+  }
+
+  if (isBlobConfigured()) {
+    await blobWriteJson(SYSTEM_CONFIG_BLOB_PATH, next);
+    return next;
+  }
+
+  const store = readLocalStore();
+  store.systemConfig = next;
+  writeLocalStore(store);
+  return next;
 }
 
 export async function dbGetAuthAttempt(attemptKey: string): Promise<AuthAttemptRecord | null> {

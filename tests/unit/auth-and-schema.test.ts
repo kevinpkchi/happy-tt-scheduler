@@ -1,15 +1,23 @@
 import { describe, expect, it } from "vitest";
 import {
+  decryptPasswordForAdmin,
+  encryptPasswordForAdmin,
   generateTournamentSlug,
   hashPassword,
   sanitizeCustomSlug,
+  signAdminToken,
   signEditToken,
+  verifyAdminToken,
   verifyEditToken,
   verifyPassword,
 } from "@/lib/auth";
 import { noteHasContent, noteToPlainText, splitRichNoteIntoLines } from "@/lib/rich-note";
 import { createDemoTournamentData } from "@/lib/demo-data";
-import { TournamentConfigFileSchema, TournamentDataSchema } from "@/types/tournament";
+import {
+  SystemSettingsSchema,
+  TournamentConfigFileSchema,
+  TournamentDataSchema,
+} from "@/types/tournament";
 
 describe("Short Slugs & Security Auth Utilities", () => {
   it("generates strictly 8-character lowercase English slugs with low collision rate", () => {
@@ -95,6 +103,42 @@ describe("Rich Note & Schema Validation", () => {
         exportedAt: "now",
         data: {},
       }).success
+    ).toBe(false);
+  });
+
+  it("encrypts and decrypts tournament passwords for Super-Admin vault and rejects tampering", () => {
+    const enc = encryptPasswordForAdmin("clubPass!2026");
+    expect(enc.startsWith("v1$")).toBe(true);
+    expect(enc).not.toContain("clubPass");
+    expect(decryptPasswordForAdmin(enc)).toBe("clubPass!2026");
+    // Tampering with ciphertext or auth tag fails decryption
+    expect(decryptPasswordForAdmin(`${enc}ff`)).toBeNull();
+    expect(decryptPasswordForAdmin("invalid")).toBeNull();
+  });
+
+  it("signs and verifies Super-Admin tokens and validates SystemSettings bounds", () => {
+    const token = signAdminToken("fp1234567890");
+    expect(verifyAdminToken(token, "fp1234567890")).toBe(true);
+    expect(verifyAdminToken(token, "otherfp12345")).toBe(false);
+    expect(verifyAdminToken(`${token}a`, "fp1234567890")).toBe(false);
+
+    expect(
+      SystemSettingsSchema.safeParse({
+        showHomeLivePreview: false,
+        livePollIntervalSeconds: 45,
+        enableAutoRefreshDefault: true,
+        enablePublicCreation: true,
+        enableOgBracketPreview: true,
+        siteAnnouncement: "週五開打",
+      }).success
+    ).toBe(true);
+
+    // Rejects out-of-range polling interval (<5s or >300s)
+    expect(
+      SystemSettingsSchema.safeParse({ livePollIntervalSeconds: 1 }).success
+    ).toBe(false);
+    expect(
+      SystemSettingsSchema.safeParse({ livePollIntervalSeconds: 999 }).success
     ).toBe(false);
   });
 });

@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { dbGetTournament } from "@/lib/db";
+import { dbGetSystemSettings, dbGetTournament } from "@/lib/db";
 import { isTournamentEditableByRequest } from "@/lib/auth";
 import { computeBracketRankings } from "@/lib/tournament-engine";
 import { isBracketConfigured } from "@/lib/og-bracket";
@@ -120,7 +120,10 @@ export default async function TournamentPage({
     );
   }
 
-  const canEdit = await isTournamentEditableByRequest(tournament);
+  const [canEdit, sysSettings] = await Promise.all([
+    isTournamentEditableByRequest(tournament),
+    dbGetSystemSettings(),
+  ]);
 
   return (
     <TournamentWorkspace
@@ -128,6 +131,9 @@ export default async function TournamentPage({
       initialData={tournament.data}
       initialCanEdit={canEdit}
       initialUpdatedAt={tournament.updatedAt}
+      livePollIntervalSeconds={sysSettings.livePollIntervalSeconds}
+      enableAutoRefreshDefault={sysSettings.enableAutoRefreshDefault}
+      siteAnnouncement={sysSettings.siteAnnouncement}
     />
   );
 }

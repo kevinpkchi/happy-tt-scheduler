@@ -52,6 +52,9 @@ interface TournamentWorkspaceProps {
   initialData: TournamentData;
   initialCanEdit: boolean;
   initialUpdatedAt: string;
+  livePollIntervalSeconds?: number;
+  enableAutoRefreshDefault?: boolean;
+  siteAnnouncement?: string;
 }
 
 type TabKey =
@@ -69,6 +72,9 @@ export function TournamentWorkspace({
   initialData,
   initialCanEdit,
   initialUpdatedAt,
+  livePollIntervalSeconds = 20,
+  enableAutoRefreshDefault = true,
+  siteAnnouncement = "",
 }: TournamentWorkspaceProps) {
   const [data, setData] = useState<TournamentData>(initialData);
   const [canEdit, setCanEdit] = useState<boolean>(initialCanEdit);
@@ -91,8 +97,10 @@ export function TournamentWorkspace({
     serverUpdatedAt: string;
   } | null>(null);
 
-  // Public live auto-refresh state
-  const [autoRefresh, setAutoRefresh] = useState<boolean>(!initialCanEdit);
+  // Public live auto-refresh state (controlled by admin system settings)
+  const [autoRefresh, setAutoRefresh] = useState<boolean>(
+    !initialCanEdit && enableAutoRefreshDefault
+  );
   const [lastLiveCheck, setLastLiveCheck] = useState<string>(initialUpdatedAt);
 
   // Player highlight search ("找自己")
@@ -238,9 +246,10 @@ export function TournamentWorkspace({
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [canEdit, handleUndo, handleRedo]);
 
-  // Public viewer Live Auto-Refresh (CDN-cached /live endpoint every 20s when tab is visible)
+  // Public viewer Live Auto-Refresh (CDN-cached /live endpoint using configured interval when tab is visible)
   useEffect(() => {
     if (canEdit || !autoRefresh) return;
+    const pollMs = Math.max(5, livePollIntervalSeconds) * 1000;
     const poll = async () => {
       if (typeof document !== "undefined" && document.visibilityState !== "visible") {
         return;
@@ -262,9 +271,9 @@ export function TournamentWorkspace({
     };
     const interval = setInterval(() => {
       void poll();
-    }, 20000);
+    }, pollMs);
     return () => clearInterval(interval);
-  }, [canEdit, autoRefresh, slug]);
+  }, [canEdit, autoRefresh, slug, livePollIntervalSeconds]);
 
   useEffect(() => {
     return () => {
@@ -385,6 +394,11 @@ export function TournamentWorkspace({
 
   return (
     <div className="min-h-screen flex flex-col bg-surface-container text-on-surface">
+      {siteAnnouncement && (
+        <div className="bg-secondary text-on-secondary px-4 py-1.5 text-xs font-bold text-center">
+          {siteAnnouncement}
+        </div>
+      )}
       {/* Compact Broadcast Top Bar */}
       <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
         <div className="max-w-[1400px] mx-auto px-4 sm:px-6 min-h-14 py-2 flex flex-wrap items-center justify-between gap-2.5">
@@ -438,7 +452,7 @@ export function TournamentWorkspace({
               <button
                 type="button"
                 onClick={() => setAutoRefresh((v) => !v)}
-                title="每 20 秒透過 CDN 快取自動同步最新賽況"
+                title={`每 ${livePollIntervalSeconds} 秒透過 CDN 快取自動同步最新賽況`}
                 className={`hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1 rounded-sm border text-[11px] font-semibold transition-colors ${
                   autoRefresh
                     ? "border-tertiary/40 bg-success-container text-on-success-container"
@@ -451,7 +465,9 @@ export function TournamentWorkspace({
                   }`}
                 />
                 {autoRefresh
-                  ? `即時同步中 · ${new Date(lastLiveCheck).toLocaleTimeString("zh-TW", {
+                  ? `即時同步 (${livePollIntervalSeconds}s) · ${new Date(
+                      lastLiveCheck
+                    ).toLocaleTimeString("zh-TW", {
                       hour: "2-digit",
                       minute: "2-digit",
                     })}`

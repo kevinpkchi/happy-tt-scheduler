@@ -6,6 +6,7 @@ import {
   dbUpdateTournamentPassword,
 } from "@/lib/db";
 import {
+  encryptPasswordForAdmin,
   getEditCookieName,
   hashPassword,
   isTournamentEditableByRequest,
@@ -141,7 +142,8 @@ export async function PATCH(
     }
 
     const newHash = hashPassword(parsed.data.newPassword);
-    await dbUpdateTournamentPassword(slug, newHash);
+    const newEncrypted = encryptPasswordForAdmin(parsed.data.newPassword);
+    await dbUpdateTournamentPassword(slug, newHash, newEncrypted);
 
     const newToken = signEditToken(slug, newHash);
     const res = NextResponse.json({ ok: true });

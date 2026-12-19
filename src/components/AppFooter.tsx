@@ -19,6 +19,12 @@ export function AppFooter() {
           >
             功能說明與更新日誌
           </Link>
+          <Link
+            href="/admin"
+            className="text-on-surface-variant/80 hover:text-primary hover:underline"
+          >
+            管理後台
+          </Link>
         </div>
 
         <div className="flex flex-wrap items-center justify-center sm:justify-end gap-x-3 gap-y-1">

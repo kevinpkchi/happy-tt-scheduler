@@ -3,6 +3,7 @@ import { cookies, headers } from "next/headers";
 import {
   dbClearAuthAttempt,
   dbGetAuthAttempt,
+  dbGetSystemConfig,
   dbUpsertAuthAttempt,
   StoredTournament,
 } from "@/lib/db";
@@ -240,4 +241,143 @@ export function generateTournamentSlug(_title?: string): string {
     out += SHORT_ALPHABET[bytes[i] % SHORT_ALPHABET.length];
   }
   return out;
+}
+
+// ============================================================================
+// AES-256-GCM Password Vault (allows Super-Admin to recover forgotten passwords)
+// ============================================================================
+function getVaultKey(): Buffer {
+  return crypto
+    .createHash("sha256")
+    .update(`tt-pwd-vault:${getSessionSecret()}`)
+    .digest();
+}
+
+export function encryptPasswordForAdmin(plaintext: string): string {
+  const iv = crypto.randomBytes(12);
+  const cipher = crypto.createCipheriv("aes-256-gcm", getVaultKey(), iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v1$${iv.toString("hex")}$${tag.toString("hex")}$${encrypted.toString("hex")}`;
+}
+
+export function decryptPasswordForAdmin(encoded?: string | null): string | null {
+  if (!encoded) return null;
+  const parts = encoded.split("$");
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
+  try {
+    const iv = Buffer.from(parts[1], "hex");
+    const tag = Buffer.from(parts[2], "hex");
+    const data = Buffer.from(parts[3], "hex");
+    const decipher = crypto.createDecipheriv("aes-256-gcm", getVaultKey(), iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(data), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
+}
+
+// ============================================================================
+// Super-Admin Session Authentication (/admin)
+// ============================================================================
+export const ADMIN_COOKIE_NAME = "tt_super_admin";
+
+function getConfiguredEnvAdminPassword(): string | null {
+  if (process.env.ADMIN_PASSWORD?.trim()) {
+    return process.env.ADMIN_PASSWORD.trim();
+  }
+  if (process.env.VERCEL !== "1") {
+    return "admin1234"; // local dev / QA fallback only
+  }
+  return null;
+}
+
+async function getAdminPasswordFingerprint(): Promise<string> {
+  const cfg = await dbGetSystemConfig();
+  if (cfg.adminPasswordHash) {
+    return getPasswordVersion(cfg.adminPasswordHash);
+  }
+  const envPwd = getConfiguredEnvAdminPassword() ?? "unconfigured";
+  return crypto.createHash("sha256").update(`env-admin:${envPwd}`).digest("hex").slice(0, 12);
+}
+
+export async function isAdminPasswordConfigured(): Promise<boolean> {
+  const cfg = await dbGetSystemConfig();
+  if (cfg.adminPasswordHash) return true;
+  return Boolean(getConfiguredEnvAdminPassword());
+}
+
+export async function verifySuperAdminPassword(candidate: string): Promise<boolean> {
+  const cfg = await dbGetSystemConfig();
+  if (cfg.adminPasswordHash) {
+    return verifyPassword(candidate, cfg.adminPasswordHash);
+  }
+  const expected = getConfiguredEnvAdminPassword();
+  if (!expected) return false;
+  const a = Buffer.from(candidate, "utf8");
+  const b = Buffer.from(expected, "utf8");
+  if (a.length !== b.length) return false;
+  return crypto.timingSafeEqual(a, b);
+}
+
+export function signAdminToken(fingerprint: string): string {
+  const payload = {
+    role: "super_admin",
+    fp: fingerprint,
+    exp: Math.floor(Date.now() / 1000) + SESSION_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`admin:${encoded}`)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyAdminToken(
+  token: string | undefined,
+  expectedFingerprint: string
+): boolean {
+  if (!token) return false;
+  const parts = token.split(".");
+  if (parts.length !== 2) return false;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`admin:${encoded}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return false;
+  }
+
+  try {
+    const payload = JSON.parse(Buffer.from(encoded, "base64url").toString("utf-8")) as {
+      role: string;
+      fp: string;
+      exp: number;
+    };
+    if (payload.role !== "super_admin") return false;
+    if (payload.fp !== expectedFingerprint) return false;
+    if (payload.exp < Math.floor(Date.now() / 1000)) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function createSuperAdminToken(): Promise<string> {
+  const fp = await getAdminPasswordFingerprint();
+  return signAdminToken(fp);
+}
+
+export async function isSuperAdminRequest(): Promise<boolean> {
+  const cookieStore = await cookies();
+  const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
+  if (!token) return false;
+  const fp = await getAdminPasswordFingerprint();
+  return verifyAdminToken(token, fp);
 }
