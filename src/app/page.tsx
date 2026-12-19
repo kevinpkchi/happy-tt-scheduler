@@ -47,7 +47,7 @@ export default function HomePage() {
             </h1>
 
             <p className="text-sm text-on-surface-variant leading-relaxed max-w-xl">
-              專為台灣桌球俱樂部與公開賽打造的競技級排程引擎。支援 Excel / LINE 報名快速匯入、拖曳分組、循環賽自動排出「甲冠、甲亞」，並一鍵輸出轉播級高清淘汰賽況圖。
+              專為台灣桌球俱樂部與公開賽打造的競技級排程引擎。支援 Excel / LINE 報名快速匯入、拖曳分組、循環賽自動排出「甲冠、甲亞」，並一鍵輸出轉播級高解析度淘汰賽況圖。
             </p>
           </div>
 
@@ -212,7 +212,7 @@ export default function HomePage() {
             </div>
             <div className="sm:px-3 flex items-center gap-2">
               <FileImage className="w-4 h-4 text-tertiary shrink-0" />
-              <span className="text-xs font-semibold text-on-surface">高清 PNG / PDF</span>
+              <span className="text-xs font-semibold text-on-surface">高解析度 PNG / PDF</span>
             </div>
             <div className="sm:pl-3 flex items-center gap-2">
               <Share2 className="w-4 h-4 text-primary shrink-0" />

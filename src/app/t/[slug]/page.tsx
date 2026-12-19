@@ -22,7 +22,7 @@ export default async function TournamentPage({
             找不到此賽事網址
           </h1>
           <p className="text-sm text-on-surface-variant">
-            賽事代碼{" "}
+            賽事代號{" "}
             <code className="px-1.5 py-0.5 rounded bg-surface-container-low border border-outline-variant text-primary font-mono text-xs">
               {slug}
             </code>{" "}

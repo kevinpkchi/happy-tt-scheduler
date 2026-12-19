@@ -366,7 +366,7 @@ export function CreateTournamentForm() {
         {/* 自訂短網址代號（選填） */}
         <label className="flex flex-col gap-1.5">
           <span className="text-xs font-semibold text-on-surface">
-            自訂短網址代號（選填，留空將自動產生 6 碼短網址）
+            自訂短網址代號（選填，留空將自動產生 8 碼英文短網址）
           </span>
           <div className="flex items-center rounded border border-outline-variant bg-surface-container-lowest overflow-hidden focus-within:border-primary focus-within:ring-1 focus-within:ring-primary">
             <span className="px-3 py-2 bg-surface-container text-on-surface-variant font-mono text-xs border-r border-outline-variant select-none">

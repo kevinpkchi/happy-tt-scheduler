@@ -221,7 +221,7 @@ export async function clearFailedAuthAttempts(slug: string): Promise<void> {
   await dbClearAuthAttempt(`ip:${slug}:${ipHash}`);
 }
 
-const SHORT_ALPHABET = "23456789abcdefghjkmnpqrstuvwxyz";
+const SHORT_ALPHABET = "abcdefghijklmnopqrstuvwxyz";
 
 export function sanitizeCustomSlug(raw?: string): string {
   if (!raw) return "";
@@ -234,9 +234,9 @@ export function sanitizeCustomSlug(raw?: string): string {
 }
 
 export function generateTournamentSlug(_title?: string): string {
-  const bytes = crypto.randomBytes(6);
+  const bytes = crypto.randomBytes(8);
   let out = "";
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 8; i++) {
     out += SHORT_ALPHABET[bytes[i] % SHORT_ALPHABET.length];
   }
   return out;

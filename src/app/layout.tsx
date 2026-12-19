@@ -39,7 +39,7 @@ const splineSansMono = Spline_Sans_Mono({
 export const metadata: Metadata = {
   title: "快樂小周末賽程助手 | Happy TT Scheduler",
   description:
-    "快樂小周末賽程助手（Happy TT Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高清賽況圖分享平台。",
+    "快樂小周末賽程助手（Happy TT Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高解析度賽況圖分享平台。",
 };
 
 const INIT_APPEARANCE_SCRIPT = `

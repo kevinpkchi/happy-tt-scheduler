@@ -95,7 +95,7 @@ export function ConfigModal({
                 匯出本賽事 Config 檔 (.json)
               </h4>
               <p className="text-xs text-on-surface-variant mt-1">
-                包含選手名單、分組、循環賽比分、決賽淘汰圖、每場富文本備註與視覺主題（不含管理者密碼）。可用於備份或於首頁建立新賽事沿用。
+                包含選手名單、分組、循環賽比分、決賽淘汰圖、每場格式化文字備註與視覺主題（不含管理者密碼）。可用於備份或於首頁建立新賽事沿用。
               </p>
             </div>
             <button

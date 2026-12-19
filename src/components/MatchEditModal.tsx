@@ -187,7 +187,7 @@ export function MatchEditModal({
                 {match.isThirdPlaceMatch ? "編輯季軍戰" : "編輯對戰結果與備註"}
               </h3>
               <p className="text-xs text-on-primary-container/85">
-                點選勝方、輸入比數，並可設定多樣式富文本備註
+                點選勝方、輸入比數，並可設定多樣式文字備註
               </p>
             </div>
           </div>

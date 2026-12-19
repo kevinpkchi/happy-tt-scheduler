@@ -330,7 +330,7 @@ export function BracketPanel({ slug, data, canEdit, onChange }: BracketPanelProp
               className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap"
             >
               <Download className="w-3.5 h-3.5" />
-              {exporting === "png" ? "匯出中..." : "匯出高清 PNG"}
+              {exporting === "png" ? "匯出中..." : "匯出高解析度 PNG"}
             </button>
             <button
               type="button"
@@ -450,7 +450,7 @@ export function BracketPanel({ slug, data, canEdit, onChange }: BracketPanelProp
             <span>
               點擊賽程圖上的 <strong className="text-primary">✎ 節點</strong> 或{" "}
               <strong className="text-primary">選手卡片</strong>{" "}
-              即可設定勝方、輸入比數、調整籤位標籤與編輯多格式富文本備註（匯出圖檔時將自動隱藏編輯鈕）。
+              即可設定勝方、輸入比數、調整籤位標籤與編輯多格式文字備註（匯出圖檔時將自動隱藏編輯鈕）。
             </span>
             <span className="font-mono text-[11px] text-outline">/t/{slug}</span>
           </div>
