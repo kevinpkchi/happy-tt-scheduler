@@ -69,6 +69,12 @@ export const FEATURE_CATALOG: FeatureGroup[] = [
           "輸入姓名或從選單點選自己，系統立即顯示所屬組別、目前勝敗與桌號狀態，並在循環表、決賽樹狀圖與叫號看板同步高亮標示。",
         badge: "NEW",
       },
+      {
+        title: "匯出選手分組名單（Excel / PNG / LINE 純文字）",
+        description:
+          "分組完成後可一鍵匯出 Excel（含「各組對照表」與「分組名單總表」雙工作表）、高解析度分組海報 PNG，或複製整理好的 LINE 純文字分組名單直接貼進群組公告。",
+        badge: "NEW",
+      },
     ],
   },
   {
@@ -165,7 +171,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
     headline: "全套現場賽務升級、LINE/FB 動態預覽圖與正式雲端上線",
     tag: "正式版大更新",
     highlights: [
-      "正式定名為「快樂小周末賽程助手 Happy TT Scheduler」，部署至 https://happytt.vercel.app 並建立專屬短網址 https://is.gd/happytt 與 GitHub 儲存庫。",
+      "正式定名為「快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler」，部署至 https://happytt.vercel.app 並建立專屬短網址 https://is.gd/happytt 與 GitHub 儲存庫。",
       "全面改為 8 碼純英文自動短網址（如 /t/kshpfftp），並完成全站台灣本地繁體中文用語潤飾與頁尾版號／著作權標示。",
       "新增 LINE / Facebook 分享網址動態 1200×630 PNG 賽程預覽圖，已排賽程時直接顯示繁體中文淘汰樹狀圖、比數與多格式備註，且隨存檔自動刷新防快取。",
       "新增球館張貼 QR Code 海報（PNG 下載／A4 列印）與球友「找選手高亮」搜尋列，可跨分頁高亮個人賽程與桌號。",
@@ -176,6 +182,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "新增本「功能說明與每日更新日誌」頁面（/guide）。",
       "建立四層發布前 QA 自動化測試閘門（TypeScript 檢查、Vitest 核心邏輯與安全單元測試、正式環境建置、Playwright 全端互動介面 E2E 測試）與 GitHub Actions CI，確保全數通過才能部署上線。",
       "新增系統管理後台（/admin）：受密碼與防暴力破解保護，集中列出全部賽事 Session 並提供顯示／重設密碼、免密一鍵修改賽程、刪除賽程，以及首頁 Live Preview 開關、後端輪詢頻率（5～300 秒）與全站公告等系統功能開關。",
+      "精簡首頁版面移除非必要資訊，並於選手與分組分頁新增「匯出選手分組名單」（支援 Excel 雙工作表、高解析度分組海報 PNG 與一鍵複製 LINE 分組清單）。",
     ],
   },
   {

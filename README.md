@@ -1,4 +1,4 @@
-# 快樂小周末賽程助手（Happy TT Scheduler）
+# 快樂小周末賽程助手（Friday Night Ping Pong Club Scheduler）
 
 專業桌球賽事編排、視覺化拖曳分組、循環積分矩陣、現代化賽況圖匯出與雲端分享平台。
 

@@ -398,7 +398,7 @@ export function CreateTournamentForm() {
             />
           </div>
           <span className="text-xs text-on-surface-variant leading-relaxed">
-            內建伺服器端 scrypt 加鹽雜湊與防暴力破解鎖定機制，球友僅可檢視分享網址。
+            分享網址預設為公開檢視，僅輸入管理者密碼後方可編輯賽程。
           </span>
         </label>
 

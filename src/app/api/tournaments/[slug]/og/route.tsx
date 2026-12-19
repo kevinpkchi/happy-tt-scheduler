@@ -19,7 +19,7 @@ export async function GET(
 
   if (!tournament) {
     const fonts = await loadOgChineseFonts(
-      "快樂小周末賽程助手 Happy TT Scheduler 找不到此賽事網址 404"
+      "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler 找不到此賽事網址 404"
     );
     return new ImageResponse(
       (
@@ -44,14 +44,14 @@ export async function GET(
             找不到此賽事網址
           </div>
           <div style={{ display: "flex", fontSize: 18, color: "#9ab3cf" }}>
-            快樂小周末賽程助手 · Happy TT Scheduler
+            快樂小周末賽程助手 · Friday Night Ping Pong Club Scheduler
           </div>
         </div>
       ),
       {
         width: OG_WIDTH,
         height: OG_HEIGHT,
-        fonts,
+        ...(fonts.length > 0 ? { fonts } : {}),
         headers: {
           "Cache-Control": "public, max-age=60",
         },
@@ -71,7 +71,7 @@ export async function GET(
   return new ImageResponse(element, {
     width: OG_WIDTH,
     height: OG_HEIGHT,
-    fonts,
+    ...(fonts.length > 0 ? { fonts } : {}),
     headers: {
       "Cache-Control": "public, max-age=60, s-maxage=300, stale-while-revalidate=600",
     },

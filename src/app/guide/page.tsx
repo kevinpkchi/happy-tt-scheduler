@@ -16,7 +16,7 @@ import { DAILY_CHANGELOG, FEATURE_CATALOG } from "@/lib/changelog";
 export const metadata: Metadata = {
   title: "功能說明與每日更新日誌 | 快樂小周末賽程助手",
   description:
-    "快樂小周末賽程助手（Happy TT Scheduler）完整功能介紹、現場辦賽指南與每日改動日誌。",
+    "快樂小周末賽程助手（Friday Night Ping Pong Club Scheduler）完整功能介紹、現場辦賽指南與每日改動日誌。",
 };
 
 export default function GuidePage() {

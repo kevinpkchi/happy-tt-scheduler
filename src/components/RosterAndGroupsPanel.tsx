@@ -28,6 +28,9 @@ import {
   RotateCcw,
   Check,
   X,
+  Download,
+  FileImage,
+  Copy,
 } from "lucide-react";
 import { Group, Participant, TournamentData } from "@/types/tournament";
 import {
@@ -39,6 +42,9 @@ import {
 } from "@/lib/tournament-engine";
 import {
   downloadRosterTemplate,
+  exportGroupedRosterExcel,
+  exportGroupedRosterPng,
+  formatGroupedRosterLineText,
   parseLineTextRoster,
   parseRosterSpreadsheet,
 } from "@/lib/export-utils";
@@ -202,6 +208,7 @@ export function RosterAndGroupsPanel({
   const [showPasteModal, setShowPasteModal] = useState(false);
   const [pasteText, setPasteText] = useState("");
   const [importNotice, setImportNotice] = useState<string | null>(null);
+  const [copiedGroupsText, setCopiedGroupsText] = useState(false);
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [editingGroupId, setEditingGroupId] = useState<string | null>(null);
   const [editingGroupName, setEditingGroupName] = useState("");
@@ -423,6 +430,18 @@ export function RosterAndGroupsPanel({
     setEditingGroupId(null);
   };
 
+  const handleCopyGroupedLineText = async () => {
+    const text = formatGroupedRosterLineText(data);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopiedGroupsText(true);
+      setImportNotice("已複製選手分組名單文字，可直接貼上至 LINE 群組！");
+      setTimeout(() => setCopiedGroupsText(false), 2000);
+    } catch {
+      alert(text);
+    }
+  };
+
   const activeDragParticipant = activeDragId ? participantMap.get(activeDragId) : null;
 
   return (
@@ -445,41 +464,76 @@ export function RosterAndGroupsPanel({
             </p>
           </div>
 
-          {canEdit && (
-            <div className="flex flex-wrap items-center gap-2">
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept=".xlsx,.xls,.csv"
-                onChange={handleFileUpload}
-                className="hidden"
-              />
-              <button
-                type="button"
-                onClick={() => fileInputRef.current?.click()}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
-              >
-                <Upload className="w-3.5 h-3.5" />
-                上傳 Excel / CSV
-              </button>
-              <button
-                type="button"
-                onClick={() => downloadRosterTemplate(data.settings.mode)}
-                className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors"
-              >
-                <FileSpreadsheet className="w-3.5 h-3.5 text-tertiary" />
-                下載名單範本
-              </button>
-              <button
-                type="button"
-                onClick={() => setShowPasteModal(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-tertiary/40 bg-success-container text-on-success-container text-xs font-bold hover:opacity-90 transition-opacity"
-              >
-                <ClipboardPaste className="w-3.5 h-3.5" />
-                LINE 接龍貼上匯入
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {data.participants.length > 0 && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => exportGroupedRosterExcel(data)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                >
+                  <Download className="w-3.5 h-3.5 text-primary" />
+                  匯出分組名單 Excel
+                </button>
+                <button
+                  type="button"
+                  onClick={() => exportGroupedRosterPng(data)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                >
+                  <FileImage className="w-3.5 h-3.5 text-secondary" />
+                  匯出分組圖 PNG
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyGroupedLineText}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:border-primary transition-colors"
+                >
+                  {copiedGroupsText ? (
+                    <Check className="w-3.5 h-3.5 text-primary" />
+                  ) : (
+                    <Copy className="w-3.5 h-3.5 text-tertiary" />
+                  )}
+                  {copiedGroupsText ? "已複製分組文字" : "複製 LINE 分組名單"}
+                </button>
+              </>
+            )}
+
+            {canEdit && (
+              <>
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept=".xlsx,.xls,.csv"
+                  onChange={handleFileUpload}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  onClick={() => fileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded bg-primary text-on-primary text-xs font-bold hover:bg-primary-container transition-colors"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  上傳 Excel / CSV
+                </button>
+                <button
+                  type="button"
+                  onClick={() => downloadRosterTemplate(data.settings.mode)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded border border-outline-variant bg-surface-container-low text-on-surface text-xs font-semibold hover:bg-surface-container-high transition-colors"
+                >
+                  <FileSpreadsheet className="w-3.5 h-3.5 text-tertiary" />
+                  下載名單範本
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPasteModal(true)}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded border border-tertiary/40 bg-success-container text-on-success-container text-xs font-bold hover:opacity-90 transition-opacity"
+                >
+                  <ClipboardPaste className="w-3.5 h-3.5" />
+                  LINE 接龍貼上匯入
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* Quick add form */}

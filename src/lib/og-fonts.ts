@@ -43,7 +43,7 @@ async function fetchGoogleFontTtf(
 
     const cssRes = await fetch(cssUrl, {
       headers: { "User-Agent": SAFARI_TTF_UA },
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(8000),
     });
     if (!cssRes.ok) return null;
 
@@ -53,7 +53,7 @@ async function fetchGoogleFontTtf(
 
     const fontUrl = match[1].replace(/^['"]|['"]$/g, "");
     const fontRes = await fetch(fontUrl, {
-      signal: AbortSignal.timeout(4500),
+      signal: AbortSignal.timeout(8000),
     });
     if (!fontRes.ok) return null;
 

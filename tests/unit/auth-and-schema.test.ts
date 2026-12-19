@@ -14,6 +14,10 @@ import {
 import { noteHasContent, noteToPlainText, splitRichNoteIntoLines } from "@/lib/rich-note";
 import { createDemoTournamentData } from "@/lib/demo-data";
 import {
+  buildGroupedRosterExportData,
+  formatGroupedRosterLineText,
+} from "@/lib/export-utils";
+import {
   SystemSettingsSchema,
   TournamentConfigFileSchema,
   TournamentDataSchema,
@@ -140,5 +144,20 @@ describe("Rich Note & Schema Validation", () => {
     expect(
       SystemSettingsSchema.safeParse({ livePollIntervalSeconds: 999 }).success
     ).toBe(false);
+  });
+
+  it("builds grouped roster export tables and LINE text accurately", () => {
+    const demo = createDemoTournamentData();
+    const { listRows, matrixRows, unassigned } = buildGroupedRosterExportData(demo);
+    expect(unassigned).toHaveLength(0);
+    expect(listRows).toHaveLength(12);
+    expect(matrixRows).toHaveLength(3);
+    expect(Object.keys(matrixRows[0])).toEqual(["順位", "甲組", "乙組", "丙組", "丁組"]);
+
+    const lineText = formatGroupedRosterLineText(demo);
+    expect(lineText).toContain("選手分組名單");
+    expect(lineText).toContain("甲組");
+    expect(lineText).toContain("劉士銘");
+    expect(lineText).toContain("丁組");
   });
 });

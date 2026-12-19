@@ -36,7 +36,7 @@ export function collectTournamentOgText(
   slug: string
 ): string {
   const chunks: string[] = [
-    "快樂小周末賽程助手 Happy TT Scheduler",
+    "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler",
     "冠軍 亞軍 季軍 殿軍 第五 強單淘汰 單打 雙打 單打賽 雙打賽",
     "賽程籌備中 分組循環賽進行中 決賽預覽 上半區預覽 階段",
     "尚無選手 輪空 待定 冠軍待定 點擊查看完整分組與即時賽況 最新 組分組 人 勝 敗",
@@ -319,7 +319,7 @@ function renderFooter(data: TournamentData, theme: BracketTheme, slug: string) {
           color: theme.watermarkColor,
         }}
       >
-        {data.display.watermark || "快樂小周末賽程助手 Happy TT Scheduler"}
+        {data.display.watermark || "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler"}
       </div>
       <div
         style={{

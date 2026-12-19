@@ -61,7 +61,7 @@ export async function generateMetadata({
     description,
     openGraph: {
       type: "website",
-      siteName: "快樂小周末賽程助手 | Happy TT Scheduler",
+      siteName: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
       url: `/t/${tournament.slug}`,
       title: data.title,
       description,

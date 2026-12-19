@@ -203,7 +203,7 @@ export function printRoundRobinSheets(
       <div class="doc-title">${escHtml(data.title)} — 分組循環賽（${sheetLabel}）</div>
       ${data.display.subtitle ? `<div class="doc-sub">${escHtml(data.display.subtitle)}</div>` : ""}
     </div>
-    <div class="doc-sub">快樂小周末賽程助手 Happy TT Scheduler</div>
+    <div class="doc-sub">快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler</div>
   </div>
   ${groupHtmlBlocks.join("")}
   <script>window.onload = function() { setTimeout(function() { window.print(); }, 250); };</script>
@@ -399,7 +399,7 @@ export async function exportRoundRobinToPng(data: TournamentData): Promise<void>
   ctx.fillStyle = theme.watermarkColor;
   ctx.font = '600 13px "Noto Sans TC", sans-serif';
   ctx.textAlign = "left";
-  ctx.fillText(data.display.watermark || "快樂小周末賽程助手 Happy TT Scheduler", padX, canvasH - 20);
+  ctx.fillText(data.display.watermark || "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler", padX, canvasH - 20);
 
   ctx.textAlign = "right";
   ctx.fillText("高解析度分組循環戰報", canvasW - padX, canvasH - 20);

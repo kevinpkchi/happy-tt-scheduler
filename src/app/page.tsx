@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { Trophy, Users, Grid3X3, FileImage, Share2, ShieldCheck, FileJson, BookOpen, Megaphone, Lock } from "lucide-react";
+import { Trophy, BookOpen, Megaphone, Lock } from "lucide-react";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
@@ -32,8 +32,8 @@ export default async function HomePage() {
               <span className="font-display font-extrabold text-base sm:text-lg text-on-surface tracking-tight truncate">
                 快樂小周末賽程助手
               </span>
-              <span className="font-mono text-[11px] font-bold text-tertiary tracking-wider hidden sm:inline">
-                Happy TT Scheduler
+              <span className="font-mono text-[11px] font-bold text-tertiary tracking-wider hidden sm:inline truncate">
+                Friday Night Ping Pong Club Scheduler
               </span>
             </div>
           </div>
@@ -53,27 +53,17 @@ export default async function HomePage() {
       </header>
 
       {/* Main Broadcast Asymmetric Split */}
-      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-stretch">
-        {/* Left Column: Athletic Headline + Dramatic Broadcast Bracket Preview + Capability Bar */}
-        <section className="lg:col-span-7 flex flex-col justify-between gap-5">
+      <main className="flex-1 max-w-[1440px] w-full mx-auto px-5 sm:px-8 py-6 lg:py-8 grid grid-cols-1 lg:grid-cols-12 gap-7 items-start">
+        {/* Left Column: Athletic Headline + Optional Broadcast Bracket Preview */}
+        <section className="lg:col-span-7 flex flex-col gap-5">
           {/* Hero Copy */}
-          <div className="flex flex-col gap-2.5">
-            <div className="inline-flex items-center gap-2">
-              <span className="inline-block w-2 h-2 rounded-full bg-primary" />
-              <span className="font-mono text-xs font-bold text-primary tracking-wider uppercase">
-                LIVE TOURNAMENT BROADCAST SYSTEM
-              </span>
-              <span className="hidden sm:inline font-mono text-xs text-on-surface-variant">
-                ・ 8–50 人單雙打專用
-              </span>
-            </div>
-
-            <h1 className="font-display font-black text-3xl sm:text-[42px] leading-[1.16] tracking-tight text-on-surface">
+          <div className="flex flex-col gap-2">
+            <h1 className="font-display font-black text-3xl sm:text-[40px] leading-[1.16] tracking-tight text-on-surface">
               決戰球台・賽程一鍵就位
             </h1>
 
             <p className="text-sm text-on-surface-variant leading-relaxed max-w-xl">
-              專為台灣桌球俱樂部與公開賽打造的競技級排程引擎。支援 Excel / LINE 報名快速匯入、拖曳分組、循環賽自動排出「甲冠、甲亞」，並一鍵輸出轉播級高解析度淘汰賽況圖。
+              支援名單匯入、拖曳分組、循環賽自動排出「甲冠、甲亞」，並一鍵輸出高解析度淘汰賽況圖與即時分享網址。
             </p>
           </div>
 
@@ -227,30 +217,10 @@ export default async function HomePage() {
             </div>
           </article>
           )}
-
-          {/* Sleek 4-Column Divided Horizontal Capability Bar */}
-          <div className="rounded border border-outline-variant bg-surface-container-low px-4 py-3 grid grid-cols-2 sm:grid-cols-4 gap-y-2 sm:gap-y-0 sm:divide-x divide-outline-variant">
-            <div className="sm:pr-3 flex items-center gap-2">
-              <Users className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-xs font-semibold text-on-surface">8–50 人單／雙打</span>
-            </div>
-            <div className="sm:px-3 flex items-center gap-2">
-              <Grid3X3 className="w-4 h-4 text-secondary shrink-0" />
-              <span className="text-xs font-semibold text-on-surface">自動循環名次標籤</span>
-            </div>
-            <div className="sm:px-3 flex items-center gap-2">
-              <FileImage className="w-4 h-4 text-tertiary shrink-0" />
-              <span className="text-xs font-semibold text-on-surface">高解析度 PNG / PDF</span>
-            </div>
-            <div className="sm:pl-3 flex items-center gap-2">
-              <Share2 className="w-4 h-4 text-primary shrink-0" />
-              <span className="text-xs font-semibold text-on-surface">獨立網址即時同步</span>
-            </div>
-          </div>
         </section>
 
         {/* Right Column: High-Contrast Tournament Creation Panel */}
-        <aside className="lg:col-span-5 flex flex-col justify-between gap-3">
+        <aside className="lg:col-span-5 flex flex-col gap-3">
           {sysSettings.enablePublicCreation || isAdmin ? (
             <CreateTournamentForm />
           ) : (
@@ -264,17 +234,6 @@ export default async function HomePage() {
               </p>
             </div>
           )}
-
-          <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-on-surface-variant">
-            <span className="inline-flex items-center gap-1.5">
-              <ShieldCheck className="w-3.5 h-3.5 text-tertiary" />
-              防暴力破解管理者密碼鎖定
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <FileJson className="w-3.5 h-3.5 text-secondary" />
-              支援完整 Config 檔匯出還原
-            </span>
-          </div>
         </aside>
       </main>
 

@@ -7,7 +7,8 @@ import {
   TournamentConfigFileSchema,
   TournamentData,
 } from "@/types/tournament";
-import { makeId } from "@/lib/tournament-engine";
+import { BRACKET_THEMES } from "@/lib/themes";
+import { formatParticipantName, makeId } from "@/lib/tournament-engine";
 
 /**
  * Serializes an SVG DOM element into a crisp 3x resolution PNG or JPG data URL and downloads it.
@@ -332,4 +333,356 @@ export function downloadRosterTemplate(mode: MatchMode): void {
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, ws, "選手名單");
   XLSX.writeFile(wb, mode === "doubles" ? "桌球雙打名單範本.xlsx" : "桌球單打名單範本.xlsx");
+}
+
+/**
+ * Builds structured rows and side-by-side matrix rows for exporting grouped participants.
+ */
+export function buildGroupedRosterExportData(data: TournamentData): {
+  listRows: Array<Record<string, string | number>>;
+  matrixRows: Array<Record<string, string>>;
+  unassigned: Participant[];
+} {
+  const pMap = new Map(data.participants.map((p) => [p.id, p]));
+  const assignedIds = new Set<string>();
+  const isDoubles = data.settings.mode === "doubles";
+
+  const listRows: Array<Record<string, string | number>> = [];
+
+  data.groups.forEach((g) => {
+    g.participantIds.forEach((pid, idx) => {
+      const p = pMap.get(pid);
+      if (!p) return;
+      assignedIds.add(pid);
+      if (isDoubles) {
+        listRows.push({
+          組別: `${g.name}組`,
+          序號: idx + 1,
+          選手1: p.name,
+          搭檔: p.partnerName ?? "",
+          積分: p.rating ?? "",
+          種子: p.seed ?? "",
+          "球館/單位": p.club ?? "",
+          鎖定: p.locked ? "是" : "",
+        });
+      } else {
+        listRows.push({
+          組別: `${g.name}組`,
+          序號: idx + 1,
+          姓名: p.name,
+          積分: p.rating ?? "",
+          種子: p.seed ?? "",
+          "球館/單位": p.club ?? "",
+          鎖定: p.locked ? "是" : "",
+        });
+      }
+    });
+  });
+
+  const unassigned = data.participants.filter((p) => !assignedIds.has(p.id));
+  unassigned.forEach((p, idx) => {
+    if (isDoubles) {
+      listRows.push({
+        組別: "待分配",
+        序號: idx + 1,
+        選手1: p.name,
+        搭檔: p.partnerName ?? "",
+        積分: p.rating ?? "",
+        種子: p.seed ?? "",
+        "球館/單位": p.club ?? "",
+        鎖定: p.locked ? "是" : "",
+      });
+    } else {
+      listRows.push({
+        組別: "待分配",
+        序號: idx + 1,
+        姓名: p.name,
+        積分: p.rating ?? "",
+        種子: p.seed ?? "",
+        "球館/單位": p.club ?? "",
+        鎖定: p.locked ? "是" : "",
+      });
+    }
+  });
+
+  // Side-by-side matrix: columns are 甲組, 乙組, 丙組... (+ 待分配 if any)
+  const columns: Array<{ header: string; names: string[] }> = data.groups.map((g) => ({
+    header: `${g.name}組`,
+    names: g.participantIds
+      .map((pid) => pMap.get(pid))
+      .filter((p): p is Participant => Boolean(p))
+      .map((p) => {
+        const display = formatParticipantName(p, data.settings.mode);
+        return p.rating ? `${display} (${p.rating})` : display;
+      }),
+  }));
+
+  if (unassigned.length > 0) {
+    columns.push({
+      header: "待分配",
+      names: unassigned.map((p) => {
+        const display = formatParticipantName(p, data.settings.mode);
+        return p.rating ? `${display} (${p.rating})` : display;
+      }),
+    });
+  }
+
+  const maxLen = Math.max(0, ...columns.map((c) => c.names.length));
+  const matrixRows: Array<Record<string, string>> = [];
+  for (let i = 0; i < maxLen; i++) {
+    const row: Record<string, string> = { 順位: String(i + 1) };
+    for (const col of columns) {
+      row[col.header] = col.names[i] ?? "";
+    }
+    matrixRows.push(row);
+  }
+
+  return { listRows, matrixRows, unassigned };
+}
+
+/**
+ * Formats grouped participants as clean LINE-ready text for direct paste into group chats.
+ */
+export function formatGroupedRosterLineText(data: TournamentData): string {
+  const pMap = new Map(data.participants.map((p) => [p.id, p]));
+  const assignedIds = new Set<string>();
+  const lines: string[] = [
+    `【${data.title} — 選手分組名單】`,
+    `項目：${data.settings.mode === "doubles" ? "雙打" : "單打"}｜共 ${data.participants.length} ${
+      data.settings.mode === "doubles" ? "組" : "人"
+    }`,
+  ];
+  if (data.display.subtitle) {
+    lines.push(data.display.subtitle);
+  }
+  lines.push("");
+
+  for (const g of data.groups) {
+    const members = g.participantIds
+      .map((pid) => pMap.get(pid))
+      .filter((p): p is Participant => Boolean(p));
+    members.forEach((p) => assignedIds.add(p.id));
+    if (members.length === 0) continue;
+
+    lines.push(`▸ ${g.name}組（${members.length}${data.settings.mode === "doubles" ? "組" : "人"}）`);
+    members.forEach((p, idx) => {
+      const name = formatParticipantName(p, data.settings.mode);
+      const extras: string[] = [];
+      if (p.seed) extras.push(`種子${p.seed}`);
+      if (p.rating) extras.push(`${p.rating}`);
+      if (p.club) extras.push(p.club);
+      lines.push(
+        `  ${idx + 1}. ${name}${extras.length > 0 ? `（${extras.join(" / ")}）` : ""}`
+      );
+    });
+    lines.push("");
+  }
+
+  const unassigned = data.participants.filter((p) => !assignedIds.has(p.id));
+  if (unassigned.length > 0) {
+    lines.push(`▸ 待分配（${unassigned.length}）`);
+    unassigned.forEach((p, idx) => {
+      lines.push(`  ${idx + 1}. ${formatParticipantName(p, data.settings.mode)}`);
+    });
+    lines.push("");
+  }
+
+  return lines.join("\n").trim();
+}
+
+/**
+ * Exports grouped participants as an Excel (.xlsx) workbook with both a side-by-side group sheet
+ * and a detailed roster sheet.
+ */
+export function exportGroupedRosterExcel(data: TournamentData): void {
+  const { listRows, matrixRows } = buildGroupedRosterExportData(data);
+  if (listRows.length === 0) {
+    alert("目前尚無選手名單可匯出");
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+  if (matrixRows.length > 0) {
+    const wsMatrix = XLSX.utils.json_to_sheet(matrixRows);
+    XLSX.utils.book_append_sheet(wb, wsMatrix, "各組對照表");
+  }
+  const wsList = XLSX.utils.json_to_sheet(listRows);
+  XLSX.utils.book_append_sheet(wb, wsList, "分組名單總表");
+
+  XLSX.writeFile(wb, `${sanitizeFilename(data.title)}_選手分組名單.xlsx`);
+}
+
+/**
+ * Exports grouped participants as a crisp 2x high-resolution PNG poster styled with the tournament's theme.
+ */
+export function exportGroupedRosterPng(data: TournamentData): void {
+  const theme = BRACKET_THEMES[data.display.theme] ?? BRACKET_THEMES["arena-crimson"];
+  const pMap = new Map(data.participants.map((p) => [p.id, p]));
+  const assignedIds = new Set<string>();
+
+  const cards: Array<{ title: string; members: Participant[] }> = [];
+  for (const g of data.groups) {
+    const members = g.participantIds
+      .map((pid) => pMap.get(pid))
+      .filter((p): p is Participant => Boolean(p));
+    members.forEach((m) => assignedIds.add(m.id));
+    if (members.length > 0) {
+      cards.push({ title: `${g.name}組`, members });
+    }
+  }
+  const unassigned = data.participants.filter((p) => !assignedIds.has(p.id));
+  if (unassigned.length > 0) {
+    cards.push({ title: "待分配名單", members: unassigned });
+  }
+
+  if (cards.length === 0) {
+    alert("目前尚無選手名單可匯出");
+    return;
+  }
+
+  const cols = cards.length <= 2 ? cards.length : cards.length <= 6 ? 2 : 3;
+  const cardW = cols === 3 ? 380 : 520;
+  const gap = 24;
+  const padX = 48;
+  const headerH = 128;
+  const footerH = 54;
+
+  const cardHeights = cards.map((c) => 48 + c.members.length * 40 + 18);
+  const rowStarts: number[] = [];
+  let cursorY = headerH;
+  for (let i = 0; i < cards.length; i += cols) {
+    rowStarts.push(cursorY);
+    const maxH = Math.max(...cardHeights.slice(i, i + cols));
+    cursorY += maxH + gap;
+  }
+
+  const canvasW = padX * 2 + cols * cardW + (cols - 1) * gap;
+  const canvasH = cursorY + footerH;
+  const scale = 2;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = canvasW * scale;
+  canvas.height = canvasH * scale;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return;
+  ctx.scale(scale, scale);
+
+  // Background
+  const grad = ctx.createLinearGradient(0, 0, canvasW, canvasH);
+  grad.addColorStop(0, theme.bgStart);
+  grad.addColorStop(0.5, theme.bgMid);
+  grad.addColorStop(1, theme.bgEnd);
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, canvasW, canvasH);
+
+  // Accent bar
+  ctx.fillStyle = theme.rankHeaderBg;
+  ctx.fillRect(0, 0, canvasW, 6);
+  ctx.fillStyle = theme.lineWinner;
+  ctx.fillRect(0, 0, 240, 6);
+
+  // Header
+  ctx.fillStyle = theme.titleColor;
+  ctx.font = '900 30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  ctx.textAlign = "left";
+  ctx.fillText(`${data.title} — 選手分組名單`, padX, 62);
+
+  ctx.fillStyle = theme.subtitleColor;
+  ctx.font = '500 15px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+  const modeLabel = data.settings.mode === "doubles" ? "雙打" : "單打";
+  ctx.fillText(
+    data.display.subtitle ||
+      `${modeLabel} · 共 ${data.participants.length} ${data.settings.mode === "doubles" ? "組" : "位選手"} · ${data.groups.length} 組分組`,
+    padX,
+    92
+  );
+
+  // Group cards
+  cards.forEach((card, idx) => {
+    const colIdx = idx % cols;
+    const rowIdx = Math.floor(idx / cols);
+    const gx = padX + colIdx * (cardW + gap);
+    const gy = rowStarts[rowIdx];
+    const gh = cardHeights[idx];
+
+    ctx.fillStyle = theme.rankCardBg;
+    ctx.strokeStyle = theme.rankCardBorder;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, cardW, gh, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    // Card header
+    ctx.fillStyle = theme.rankHeaderBg;
+    ctx.beginPath();
+    ctx.roundRect(gx, gy, cardW, 42, [10, 10, 0, 0]);
+    ctx.fill();
+
+    ctx.fillStyle = theme.rankHeaderText;
+    ctx.font = '700 17px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+    ctx.textAlign = "left";
+    ctx.fillText(card.title, gx + 16, gy + 27);
+
+    ctx.textAlign = "right";
+    ctx.font = '600 13px "Noto Sans TC", sans-serif';
+    ctx.fillText(
+      `${card.members.length} ${data.settings.mode === "doubles" ? "組" : "人"}`,
+      gx + cardW - 16,
+      gy + 26
+    );
+
+    card.members.forEach((p, mIdx) => {
+      const ry = gy + 48 + mIdx * 40;
+      if (mIdx > 0) {
+        ctx.strokeStyle = theme.slotBorder;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(gx + 14, ry - 4);
+        ctx.lineTo(gx + cardW - 14, ry - 4);
+        ctx.stroke();
+      }
+
+      // Index pill
+      ctx.fillStyle = theme.goldColor;
+      ctx.font = '800 14px ui-monospace, monospace';
+      ctx.textAlign = "left";
+      ctx.fillText(`${mIdx + 1}.`, gx + 16, ry + 22);
+
+      // Player name
+      const displayName = formatParticipantName(p, data.settings.mode);
+      ctx.fillStyle = theme.playerText;
+      ctx.font = '700 16px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
+      ctx.fillText(displayName.slice(0, 18), gx + 48, ry + 22);
+
+      // Right metadata (seed / rating / club)
+      const metaParts: string[] = [];
+      if (p.seed) metaParts.push(`種子${p.seed}`);
+      if (p.rating) metaParts.push(`${p.rating}`);
+      if (p.club) metaParts.push(p.club);
+      if (metaParts.length > 0) {
+        ctx.fillStyle = theme.subtitleColor;
+        ctx.font = '600 12px "Noto Sans TC", sans-serif';
+        ctx.textAlign = "right";
+        ctx.fillText(metaParts.join(" · ").slice(0, 18), gx + cardW - 16, ry + 22);
+      }
+    });
+  });
+
+  // Footer
+  ctx.fillStyle = theme.watermarkColor;
+  ctx.font = '600 13px "Noto Sans TC", sans-serif';
+  ctx.textAlign = "left";
+  ctx.fillText(
+    data.display.watermark || "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler",
+    padX,
+    canvasH - 20
+  );
+  ctx.textAlign = "right";
+  ctx.fillText("高解析度選手分組名單", canvasW - padX, canvasH - 20);
+
+  triggerDownload(
+    canvas.toDataURL("image/png"),
+    `${sanitizeFilename(data.title)}_選手分組名單.png`
+  );
 }

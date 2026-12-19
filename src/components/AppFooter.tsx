@@ -11,7 +11,7 @@ export function AppFooter() {
         <div className="flex flex-wrap items-center justify-center sm:justify-start gap-x-3 gap-y-1">
           <span className="font-semibold text-on-surface">快樂小周末賽程助手</span>
           <span className="text-on-surface-variant font-mono font-normal">
-            Happy TT Scheduler
+            Friday Night Ping Pong Club Scheduler
           </span>
           <Link
             href="/guide"

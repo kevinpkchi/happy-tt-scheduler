@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-test.describe("Happy TT Scheduler — Pre-Release QA Suite", () => {
+test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", () => {
   test("1. Home page, dual UI style & dark/light switching, localization, and /guide daily changelog", async ({
     page,
   }) => {
@@ -13,13 +13,17 @@ test.describe("Happy TT Scheduler — Pre-Release QA Suite", () => {
 
     await page.goto("/");
     await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
-    await expect(page.getByText("Happy TT Scheduler").first()).toBeVisible();
+    await expect(
+      page.getByText("Friday Night Ping Pong Club Scheduler").first()
+    ).toBeVisible();
     await expect(page.getByText(/Developed by K Chi/)).toBeVisible();
 
-    // Ensure non-Taiwanese phrases are absent
+    // Ensure non-Taiwanese phrases and removed homepage filler are absent
     const bodyText = await page.locator("body").innerText();
     expect(bodyText).not.toContain("高清");
     expect(bodyText).not.toContain("富文本");
+    expect(bodyText).not.toContain("防暴力破解管理者密碼鎖定");
+    expect(bodyText).not.toContain("支援完整 Config 檔匯出還原");
 
     // Verify default Arena Dark Mode -> toggle to Washi Paper & Light Mode
     const html = page.locator("html");
@@ -151,6 +155,22 @@ test.describe("Happy TT Scheduler — Pre-Release QA Suite", () => {
 
     // Snake balance distribution across groups (8 players across 4 groups = 2 per group)
     await page.getByRole("button", { name: "種子／積分蛇形平衡分組" }).click();
+
+    // Verify new Export Grouped Roster buttons (Excel, PNG, LINE text) work cleanly
+    await expect(page.getByRole("button", { name: "匯出分組名單 Excel" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "匯出分組圖 PNG" })).toBeVisible();
+    await expect(page.getByRole("button", { name: "複製 LINE 分組名單" })).toBeVisible();
+    const [xlsxDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "匯出分組名單 Excel" }).click(),
+    ]);
+    expect(xlsxDownload.suggestedFilename()).toContain("選手分組名單.xlsx");
+
+    const [pngDownload] = await Promise.all([
+      page.waitForEvent("download"),
+      page.getByRole("button", { name: "匯出分組圖 PNG" }).click(),
+    ]);
+    expect(pngDownload.suggestedFilename()).toContain("選手分組名單.png");
 
     // Switch to Round-Robin tab and enter a match score with per-game small points
     await page.getByRole("tab", { name: /分組循環賽/ }).click();

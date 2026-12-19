@@ -68,7 +68,7 @@ export function QrPosterModal({
     ctx.fillStyle = "#f59e0b";
     ctx.font = 'bold 30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
     ctx.textAlign = "center";
-    ctx.fillText("快樂小周末賽程助手  |  Happy TT Scheduler", 540, 110);
+    ctx.fillText("快樂小周末賽程助手  |  Friday Night Ping Pong Club Scheduler", 540, 110);
 
     // Title
     ctx.fillStyle = "#f8fbff";
@@ -165,7 +165,7 @@ export function QrPosterModal({
 </head>
 <body>
   <div class="card">
-    <div class="brand">快樂小周末賽程助手 ｜ Happy TT Scheduler</div>
+    <div class="brand">快樂小周末賽程助手 ｜ Friday Night Ping Pong Club Scheduler</div>
     <h1>${esc(title)}</h1>
     ${subtitle ? `<div class="sub">${esc(subtitle)}</div>` : ""}
     <img class="qr" src="${qrDataUrl}" alt="賽事 QR Code" />

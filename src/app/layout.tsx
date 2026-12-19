@@ -40,13 +40,13 @@ export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.vercel.app"
   ),
-  title: "快樂小周末賽程助手 | Happy TT Scheduler",
+  title: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
   description:
-    "快樂小周末賽程助手（Happy TT Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高解析度賽況圖分享平台。",
+    "快樂小周末賽程助手（Friday Night Ping Pong Club Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高解析度賽況圖分享平台。",
   openGraph: {
     type: "website",
-    siteName: "快樂小周末賽程助手 | Happy TT Scheduler",
-    title: "快樂小周末賽程助手 | Happy TT Scheduler",
+    siteName: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
+    title: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
     description:
       "專為台灣桌球俱樂部與公開賽打造的競技級排程引擎，支援拖曳分組、循環名次自動排出與高解析度賽況圖分享。",
     images: [
@@ -61,7 +61,7 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: "summary_large_image",
-    title: "快樂小周末賽程助手 | Happy TT Scheduler",
+    title: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
     description:
       "專為台灣桌球俱樂部與公開賽打造的競技級排程引擎，支援拖曳分組、循環名次自動排出與高解析度賽況圖分享。",
     images: ["/api/og"],
