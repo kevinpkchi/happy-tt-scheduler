@@ -26,7 +26,9 @@ export async function GET(
       },
       {
         headers: {
-          "Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+          "Cache-Control": "public, max-age=5, s-maxage=15, stale-while-revalidate=30",
+          "CDN-Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
+          "Vercel-CDN-Cache-Control": "public, s-maxage=15, stale-while-revalidate=30",
         },
       }
     );
