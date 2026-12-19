@@ -184,9 +184,16 @@ describe("Rich Note & Schema Validation", () => {
     expect(Object.keys(matrixRows[0])).toEqual(["順位", "甲組", "乙組", "丙組", "丁組"]);
 
     const lineText = formatGroupedRosterLineText(demo);
-    expect(lineText).toContain("選手分組名單");
+    expect(lineText).toContain(`【${demo.title} - 選手分組名單】`);
+    expect(lineText).not.toContain("比賽日期：");
     expect(lineText).toContain("甲組");
     expect(lineText).toContain("劉士銘");
+
+    const withDate = {
+      ...demo,
+      settings: { ...demo.settings, eventDate: "2026-12-25" },
+    };
+    expect(formatGroupedRosterLineText(withDate)).toContain("比賽日期：2026/12/25");
     expect(lineText).toContain("丁組");
   });
 });

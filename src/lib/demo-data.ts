@@ -144,7 +144,7 @@ export function createDemoTournamentData(): TournamentData {
     display: {
       theme: "arena-crimson",
       layout: "bottom-up",
-      subtitle: "2026.12.19 ・ 快樂小週末桌球菁英賽 ・ 單打決賽",
+      subtitle: "快樂小週末桌球菁英賽 ・ 單打決賽",
       watermark: "2026快樂小週末菁英賽",
       showRankingsBox: true,
       showGroupLabels: true,

@@ -25,6 +25,7 @@ interface BracketSvgProps {
   participants: Participant[];
   mode: MatchMode;
   display: TournamentDisplaySettings;
+  eventDate?: string;
   canEdit: boolean;
   highlightParticipantId?: string | null;
   onSelectMatch?: (match: BracketMatch) => void;
@@ -84,10 +85,17 @@ export function BracketSvg({
   participants,
   mode,
   display,
+  eventDate,
   canEdit,
   highlightParticipantId,
   onSelectMatch,
 }: BracketSvgProps) {
+  const formattedEventDate = eventDate?.trim()
+    ? eventDate.trim().replace(/-/g, "/")
+    : "";
+  const effectiveSubtitle = [formattedEventDate, display.subtitle.trim()]
+    .filter(Boolean)
+    .join(" ・ ");
   const theme = BRACKET_THEMES[display.theme] ?? BRACKET_THEMES["arena-crimson"];
   const isAthletic = theme.typographyStyle !== "editorial";
   const TITLE_FONT = isAthletic ? ATHLETIC_STACK : SERIF_STACK;
@@ -125,7 +133,7 @@ export function BracketSvg({
     const width = Math.max(1120, padX * 2 + (bracket.size - 1) * slotSpacing + 120);
     const leftOrigin = (width - (bracket.size - 1) * slotSpacing) / 2;
 
-    const headerHeight = display.subtitle ? 132 : 108;
+    const headerHeight = effectiveSubtitle ? 132 : 108;
     const roundStepY =
       bracket.size <= 8 ? 116 : bracket.size <= 16 ? 100 : 88;
     const finalBarY = headerHeight + 40;
@@ -264,7 +272,7 @@ export function BracketSvg({
         >
           {title}
         </text>
-        {display.subtitle && (
+        {effectiveSubtitle && (
           <text
             x={width / 2}
             y={108}
@@ -274,7 +282,7 @@ export function BracketSvg({
             fontSize={13.5}
             fontWeight={500}
           >
-            {display.subtitle}
+            {effectiveSubtitle}
           </text>
         )}
 
@@ -282,7 +290,7 @@ export function BracketSvg({
           <g>
             <rect
               x={width / 2 - 84}
-              y={display.subtitle ? 116 : 92}
+              y={effectiveSubtitle ? 116 : 92}
               width={168}
               height={22}
               rx={4}
@@ -292,7 +300,7 @@ export function BracketSvg({
             />
             <text
               x={width / 2}
-              y={(display.subtitle ? 116 : 92) + 15}
+              y={(effectiveSubtitle ? 116 : 92) + 15}
               textAnchor="middle"
               fill={theme.badgeText}
               fontSize={11.5}
@@ -988,7 +996,7 @@ export function BracketSvg({
       >
         {title}
       </text>
-      {display.subtitle && (
+      {effectiveSubtitle && (
         <text
           x={padX}
           y={78}
@@ -996,7 +1004,7 @@ export function BracketSvg({
           fontSize={13.5}
           fontWeight={500}
         >
-          {display.subtitle}
+          {effectiveSubtitle}
         </text>
       )}
 

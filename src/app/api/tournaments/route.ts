@@ -31,6 +31,7 @@ const CreateTournamentRequestSchema = z.object({
   groupCount: z.number().int().min(2).max(16).optional(),
   groupNamingStyle: z.enum(["chinese", "alpha", "custom"]).optional(),
   subtitle: z.string().max(160).optional(),
+  eventDate: z.string().max(40).optional(),
   useDemo: z.boolean().optional(),
   importedConfig: TournamentConfigFileSchema.optional(),
   importMode: z.enum(["full", "roster-only"]).optional(),
@@ -67,11 +68,20 @@ export async function POST(req: Request) {
         tournamentData.title = input.title.trim();
         tournamentData.display.watermark = input.title.trim();
       }
+      if (input.eventDate?.trim()) {
+        tournamentData.settings.eventDate = input.eventDate.trim();
+      }
     } else if (input.importedConfig) {
       const base = structuredClone(input.importedConfig.data);
       if (input.title?.trim()) {
         base.title = input.title.trim();
         base.display.watermark = input.title.trim();
+      }
+      if (input.eventDate?.trim()) {
+        base.settings.eventDate = input.eventDate.trim();
+      } else if (input.importMode === "roster-only") {
+        // Starting a new edition from an old roster: don't silently reuse the previous edition's date
+        base.settings.eventDate = undefined;
       }
       if (input.importMode === "roster-only") {
         // Keep participants, groups, settings, display; reset all match scores and brackets
@@ -104,6 +114,7 @@ export async function POST(req: Request) {
         groupCount: input.groupCount ?? 4,
         groupNamingStyle: input.groupNamingStyle ?? "chinese",
         subtitle: input.subtitle,
+        eventDate: input.eventDate,
       });
     }
 

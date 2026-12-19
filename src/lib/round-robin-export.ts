@@ -281,12 +281,17 @@ export async function exportRoundRobinToPng(data: TournamentData): Promise<void>
 
   ctx.fillStyle = theme.subtitleColor;
   ctx.font = '500 15px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
-  ctx.fillText(
-    data.display.subtitle ||
+  const rrDate = data.settings.eventDate?.trim()
+    ? data.settings.eventDate.trim().replace(/-/g, "/")
+    : "";
+  const rrSub = [
+    rrDate,
+    data.display.subtitle.trim() ||
       `共 ${data.participants.length} 位選手 · ${nonEmptyGroups.length} 組循環賽 · 取前 ${data.settings.advancePerGroup} 名晉級`,
-    padX,
-    96
-  );
+  ]
+    .filter(Boolean)
+    .join(" ・ ");
+  ctx.fillText(rrSub, padX, 96);
 
   // Draw each group card
   nonEmptyGroups.forEach((group, gIdx) => {

@@ -856,8 +856,51 @@ export function TournamentWorkspace({
                   onChange={(e) =>
                     handleDataChange({ ...data, title: e.target.value })
                   }
-                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-sm font-semibold text-on-surface disabled:bg-surface-container-low focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-base sm:text-sm font-semibold text-on-surface disabled:bg-surface-container-low focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
                 />
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface mb-1.5">
+                    比賽日期（顯示於匯出圖表，留空則不顯示日期）
+                  </label>
+                  <input
+                    type="date"
+                    aria-label="比賽日期"
+                    disabled={!canEdit}
+                    value={data.settings.eventDate ?? ""}
+                    onChange={(e) =>
+                      handleDataChange({
+                        ...data,
+                        settings: {
+                          ...data.settings,
+                          eventDate: e.target.value.trim() || undefined,
+                        },
+                      })
+                    }
+                    className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-base sm:text-sm text-on-surface disabled:bg-surface-container-low focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-semibold text-on-surface mb-1.5">
+                    副標題／地點（選填）
+                  </label>
+                  <input
+                    type="text"
+                    disabled={!canEdit}
+                    value={data.display.subtitle}
+                    onChange={(e) =>
+                      handleDataChange({
+                        ...data,
+                        display: { ...data.display, subtitle: e.target.value },
+                      })
+                    }
+                    placeholder="選填：19:30 報到 ・ 台北大安桌球館"
+                    className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2 text-base sm:text-sm text-on-surface disabled:bg-surface-container-low focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+                  />
+                </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">

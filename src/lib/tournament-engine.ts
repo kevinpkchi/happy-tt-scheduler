@@ -1120,6 +1120,7 @@ export function createBlankTournamentData(opts: {
   groupCount?: number;
   groupNamingStyle?: "chinese" | "alpha" | "custom";
   subtitle?: string;
+  eventDate?: string;
 }): TournamentData {
   const mode = opts.mode ?? "singles";
   const enableGroupStage = opts.enableGroupStage ?? true;
@@ -1143,6 +1144,7 @@ export function createBlankTournamentData(opts: {
       bestOf: 5,
       groupNamingStyle,
       courtCount: 6,
+      eventDate: opts.eventDate?.trim() || undefined,
     },
     display: {
       theme: "arena-crimson",

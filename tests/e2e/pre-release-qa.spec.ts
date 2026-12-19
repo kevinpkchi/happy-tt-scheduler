@@ -82,12 +82,19 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
   }) => {
     await page.goto("/");
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
+    await page.getByLabel("比賽日期").fill("2026-12-25");
     await page.locator('input[type="password"]').fill("qa1234");
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
 
     await page.waitForURL(/\/t\/[a-z]{8}$/);
     const slug = page.url().split("/t/")[1];
     expect(slug).toMatch(/^[a-z]{8}$/);
+
+    // Verify user-entered eventDate is persisted and editable in Settings
+    await page.getByRole("tab", { name: "設定與安全" }).click();
+    await expect(page.getByLabel("比賽日期")).toHaveValue("2026-12-25");
+    await page.getByLabel("比賽日期").fill("2026-12-31");
+    await expect(page.getByLabel("比賽日期")).toHaveValue("2026-12-31");
 
     // Lock editing mode -> confirm public viewer mode
     await page.getByRole("button", { name: /編輯中/ }).click();

@@ -671,12 +671,32 @@ export function BracketPanel({
           </div>
         </div>
 
-        {/* Collapsible Secondary Drawer: Subtitle, Watermark, 3rd place, Re-seed */}
+        {/* Collapsible Secondary Drawer: Event Date, Subtitle, Watermark, 3rd place, Re-seed */}
         {showAdvancedText && canEdit && (
           <div className="pt-2.5 border-t border-outline-variant grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
-            <div className="md:col-span-4">
+            <div className="md:col-span-2">
               <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
-                副標題（日期／地點）
+                比賽日期
+              </label>
+              <input
+                type="date"
+                value={data.settings.eventDate ?? ""}
+                onChange={(e) =>
+                  onChange({
+                    ...data,
+                    settings: {
+                      ...data.settings,
+                      eventDate: e.target.value.trim() || undefined,
+                    },
+                  })
+                }
+                className="w-full rounded-sm border border-outline-variant bg-surface-container-lowest px-2 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
+              />
+            </div>
+
+            <div className="md:col-span-3">
+              <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
+                副標題（時間／地點）
               </label>
               <input
                 type="text"
@@ -687,12 +707,12 @@ export function BracketPanel({
                     display: { ...data.display, subtitle: e.target.value },
                   })
                 }
-                placeholder="例：2026.12.18 (五) 19:30 ・ 快樂桌球館"
+                placeholder="例：19:30 報到 ・ 快樂桌球館"
                 className="w-full rounded-sm border border-outline-variant bg-surface-container-lowest px-2.5 py-1.5 text-xs text-on-surface focus:outline-none focus:border-primary"
               />
             </div>
 
-            <div className="md:col-span-3">
+            <div className="md:col-span-2">
               <label className="block text-[11px] font-semibold text-on-surface-variant mb-1">
                 右下角浮水印
               </label>
@@ -789,6 +809,7 @@ export function BracketPanel({
               participants={data.participants}
               mode={data.settings.mode}
               display={data.display}
+              eventDate={data.settings.eventDate}
               canEdit={canEdit}
               highlightParticipantId={highlightParticipantId}
               onSelectMatch={(m) =>

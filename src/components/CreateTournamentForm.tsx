@@ -22,6 +22,7 @@ export function CreateTournamentForm() {
 
   const [tab, setTab] = useState<CreationTab>("new");
   const [title, setTitle] = useState("");
+  const [eventDate, setEventDate] = useState("");
   const [customSlug, setCustomSlug] = useState("");
   const [subtitle, setSubtitle] = useState("");
   const [mode, setMode] = useState<"singles" | "doubles">("singles");
@@ -80,6 +81,7 @@ export function CreateTournamentForm() {
           ? {
               useDemo: true,
               title: title.trim() || "2026快樂小週末菁英賽成績",
+              eventDate: eventDate.trim() || undefined,
               customSlug: customSlug.trim() || undefined,
               password,
             }
@@ -88,11 +90,13 @@ export function CreateTournamentForm() {
                 importedConfig,
                 importMode,
                 title: title.trim() || importedConfig!.data.title,
+                eventDate: eventDate.trim() || undefined,
                 customSlug: customSlug.trim() || undefined,
                 password,
               }
             : {
                 title: title.trim(),
+                eventDate: eventDate.trim() || undefined,
                 customSlug: customSlug.trim() || undefined,
                 subtitle: subtitle.trim(),
                 mode,
@@ -271,18 +275,32 @@ export function CreateTournamentForm() {
           />
         </label>
 
+        {/* 比賽日期（選填，後續可於賽事設定隨時更改） */}
+        <label className="flex flex-col gap-1.5">
+          <span className="text-xs font-semibold text-on-surface">
+            比賽日期（選填，之後可隨時更改）
+          </span>
+          <input
+            type="date"
+            aria-label="比賽日期"
+            value={eventDate}
+            onChange={(e) => setEventDate(e.target.value)}
+            className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          />
+        </label>
+
         {tab === "new" && (
           <>
-            {/* 副標題／日期地點 */}
+            {/* 副標題／地點 */}
             <label className="flex flex-col gap-1.5">
               <span className="text-xs font-semibold text-on-surface">
-                副標題／日期地點
+                副標題／地點（選填）
               </span>
               <input
                 type="text"
                 value={subtitle}
                 onChange={(e) => setSubtitle(e.target.value)}
-                placeholder="選填：2026.12.18 (五) 19:30 ・ 台北大安桌球館"
+                placeholder="選填：19:30 報到 ・ 台北大安桌球館"
                 className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3.5 py-2.5 text-base sm:text-sm text-on-surface placeholder:text-outline focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
               />
             </label>

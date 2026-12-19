@@ -440,18 +440,32 @@ export function buildGroupedRosterExportData(data: TournamentData): {
   return { listRows, matrixRows, unassigned };
 }
 
+export function formatEventDateDisplay(eventDate?: string): string {
+  const raw = (eventDate ?? "").trim();
+  if (!raw) return "";
+  // Format ISO YYYY-MM-DD cleanly as YYYY/MM/DD
+  if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
+    return raw.replace(/-/g, "/");
+  }
+  return raw;
+}
+
 /**
  * Formats grouped participants as clean LINE-ready text for direct paste into group chats.
  */
 export function formatGroupedRosterLineText(data: TournamentData): string {
   const pMap = new Map(data.participants.map((p) => [p.id, p]));
   const assignedIds = new Set<string>();
+  const formattedDate = formatEventDateDisplay(data.settings.eventDate);
   const lines: string[] = [
-    `【${data.title} — 選手分組名單】`,
+    `【${data.title} - 選手分組名單】`,
     `項目：${data.settings.mode === "doubles" ? "雙打" : "單打"}｜共 ${data.participants.length} ${
       data.settings.mode === "doubles" ? "組" : "人"
     }`,
   ];
+  if (formattedDate) {
+    lines.push(`比賽日期：${formattedDate}`);
+  }
   if (data.display.subtitle) {
     lines.push(data.display.subtitle);
   }
@@ -545,7 +559,7 @@ export function exportGroupedRosterPng(data: TournamentData): void {
   const gap = 24;
   const padX = 48;
   const headerH = 128;
-  const footerH = 54;
+  const bottomPad = 24;
 
   const cardHeights = cards.map((c) => 48 + c.members.length * 40 + 18);
   const rowStarts: number[] = [];
@@ -557,7 +571,7 @@ export function exportGroupedRosterPng(data: TournamentData): void {
   }
 
   const canvasW = padX * 2 + cols * cardW + (cols - 1) * gap;
-  const canvasH = cursorY + footerH;
+  const canvasH = cursorY + bottomPad;
   const scale = 2;
 
   const canvas = document.createElement("canvas");
@@ -581,21 +595,25 @@ export function exportGroupedRosterPng(data: TournamentData): void {
   ctx.fillStyle = theme.lineWinner;
   ctx.fillRect(0, 0, 240, 6);
 
-  // Header
+  // Header: strictly "賽事名稱 - 選手分組名單"
   ctx.fillStyle = theme.titleColor;
   ctx.font = '900 30px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
   ctx.textAlign = "left";
-  ctx.fillText(`${data.title} — 選手分組名單`, padX, 62);
+  ctx.fillText(`${data.title} - 選手分組名單`, padX, 62);
 
+  // Subtitle line: user-entered eventDate (if set) + subtitle (or summary)
   ctx.fillStyle = theme.subtitleColor;
   ctx.font = '500 15px "Noto Sans TC", "Microsoft JhengHei", sans-serif';
   const modeLabel = data.settings.mode === "doubles" ? "雙打" : "單打";
-  ctx.fillText(
-    data.display.subtitle ||
-      `${modeLabel} · 共 ${data.participants.length} ${data.settings.mode === "doubles" ? "組" : "位選手"} · ${data.groups.length} 組分組`,
-    padX,
-    92
-  );
+  const formattedDate = formatEventDateDisplay(data.settings.eventDate);
+  const defaultSummary = `${modeLabel} · 共 ${data.participants.length} ${
+    data.settings.mode === "doubles" ? "組" : "位選手"
+  } · ${data.groups.length} 組分組`;
+  const subParts = [
+    formattedDate,
+    data.display.subtitle.trim() || defaultSummary,
+  ].filter(Boolean);
+  ctx.fillText(subParts.join(" ・ "), padX, 92);
 
   // Group cards
   cards.forEach((card, idx) => {
@@ -668,18 +686,6 @@ export function exportGroupedRosterPng(data: TournamentData): void {
       }
     });
   });
-
-  // Footer
-  ctx.fillStyle = theme.watermarkColor;
-  ctx.font = '600 13px "Noto Sans TC", sans-serif';
-  ctx.textAlign = "left";
-  ctx.fillText(
-    data.display.watermark || "快樂小周末賽程助手 Friday Night Ping Pong Club Scheduler",
-    padX,
-    canvasH - 20
-  );
-  ctx.textAlign = "right";
-  ctx.fillText("高解析度選手分組名單", canvasW - padX, canvasH - 20);
 
   triggerDownload(
     canvas.toDataURL("image/png"),

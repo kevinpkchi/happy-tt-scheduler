@@ -139,6 +139,7 @@ export const TournamentSettingsSchema = z.object({
   bestOf: z.union([z.literal(3), z.literal(5), z.literal(7)]),
   groupNamingStyle: z.enum(["chinese", "alpha", "custom"]),
   courtCount: z.number().int().min(1).max(24).optional(),
+  eventDate: z.string().max(40).optional(),
 });
 
 export const TournamentDataSchema = z.object({
