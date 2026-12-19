@@ -1,8 +1,9 @@
 import { expect, test } from "@playwright/test";
 
 test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", () => {
-  test("1. Home page, dual UI style & dark/light switching, localization, and /guide daily changelog", async ({
+  test("1. Home page, dual UI style & dark/light switching, localization, PWA manifest/SW, and /guide daily changelog", async ({
     page,
+    request,
   }) => {
     const pageErrors: string[] = [];
     const consoleErrors: string[] = [];
@@ -11,12 +12,39 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
       if (msg.type() === "error") consoleErrors.push(msg.text());
     });
 
+    // Verify PWA Manifest, Service Worker, Icons & Offline page
+    const manifestRes = await request.get("/manifest.webmanifest");
+    expect(manifestRes.status()).toBe(200);
+    const manifestJson = await manifestRes.json();
+    expect(manifestJson.display).toBe("standalone");
+    expect(manifestJson.short_name).toBe("快樂小周末");
+    expect(manifestJson.icons.length).toBeGreaterThanOrEqual(4);
+
+    const swRes = await request.get("/sw.js");
+    expect(swRes.status()).toBe(200);
+    expect(swRes.headers()["content-type"]).toContain("javascript");
+    expect(swRes.headers()["cache-control"]).toContain("no-cache");
+
+    const iconRes = await request.get("/icons/icon-192.png");
+    expect(iconRes.status()).toBe(200);
+    const iconBytes = await iconRes.body();
+    expect(iconBytes.subarray(0, 4).toString("hex")).toBe("89504e47");
+
+    const offlineRes = await request.get("/offline");
+    expect(offlineRes.status()).toBe(200);
+
     await page.goto("/");
     await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
     await expect(
       page.getByText("Friday Night Ping Pong Club Scheduler").first()
     ).toBeVisible();
     await expect(page.getByText(/Developed by K Chi/)).toBeVisible();
+
+    // Test PWA install button opens the install guide modal cleanly
+    await page.getByTestId("pwa-install-btn").click();
+    await expect(page.getByRole("heading", { name: /安裝「快樂小周末」到手機/ })).toBeVisible();
+    await page.getByRole("button", { name: "我知道了" }).click();
+    await expect(page.getByRole("heading", { name: /安裝「快樂小周末」到手機/ })).toHaveCount(0);
 
     // Ensure non-Taiwanese phrases and removed homepage filler are absent
     const bodyText = await page.locator("body").innerText();

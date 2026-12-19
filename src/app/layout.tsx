@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import {
   Noto_Sans_TC,
   Noto_Serif_TC,
@@ -7,6 +7,7 @@ import {
 } from "next/font/google";
 import "./globals.css";
 import { AppearanceProvider } from "@/components/AppearanceProvider";
+import { PwaProvider } from "@/components/PwaManager";
 
 const notoSansTC = Noto_Sans_TC({
   variable: "--font-noto-sans-tc",
@@ -36,13 +37,42 @@ const splineSansMono = Spline_Sans_Mono({
   display: "swap",
 });
 
+export const viewport: Viewport = {
+  width: "device-width",
+  initialScale: 1,
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: dark)", color: "#031427" },
+    { media: "(prefers-color-scheme: light)", color: "#f4f7fc" },
+  ],
+};
+
 export const metadata: Metadata = {
   metadataBase: new URL(
     process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.vercel.app"
   ),
+  applicationName: "快樂小周末賽程助手",
   title: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
   description:
     "快樂小周末賽程助手（Friday Night Ping Pong Club Scheduler）— 專業桌球賽事編排、拖曳分組、循環積分矩陣、暗夜與淺色雙模式及高解析度賽況圖分享平台。",
+  appleWebApp: {
+    capable: true,
+    title: "快樂小周末",
+    statusBarStyle: "black-translucent",
+  },
+  formatDetection: {
+    telephone: false,
+  },
+  icons: {
+    icon: [
+      { url: "/icons/favicon-32.png", sizes: "32x32", type: "image/png" },
+      { url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icons/icon-512.png", sizes: "512x512", type: "image/png" },
+    ],
+    apple: [
+      { url: "/icons/apple-touch-icon.png", sizes: "180x180", type: "image/png" },
+    ],
+  },
   openGraph: {
     type: "website",
     siteName: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",
@@ -101,7 +131,9 @@ export default function RootLayout({
         <script dangerouslySetInnerHTML={{ __html: INIT_APPEARANCE_SCRIPT }} />
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans transition-colors duration-150">
-        <AppearanceProvider>{children}</AppearanceProvider>
+        <AppearanceProvider>
+          <PwaProvider>{children}</PwaProvider>
+        </AppearanceProvider>
       </body>
     </html>
   );

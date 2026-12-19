@@ -5,6 +5,7 @@ import { AppearanceControls } from "@/components/AppearanceControls";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
 import { AppFooter } from "@/components/AppFooter";
 import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
+import { PwaInstallButton } from "@/components/PwaManager";
 import { dbGetSystemSettings } from "@/lib/db";
 import { isSuperAdminRequest } from "@/lib/auth";
 import { resolveTickerMessages } from "@/types/tournament";
@@ -39,7 +40,8 @@ export default async function HomePage() {
             </div>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-2">
+            <PwaInstallButton />
             <Link
               href="/guide"
               className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:border-primary text-xs font-semibold transition-colors whitespace-nowrap"

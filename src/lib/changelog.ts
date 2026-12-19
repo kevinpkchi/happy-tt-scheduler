@@ -156,6 +156,12 @@ export const FEATURE_CATALOG: FeatureGroup[] = [
         badge: "NEW",
       },
       {
+        title: "PWA 手機可安裝 Web App（支援 iPhone 與 Android 桌面安裝）",
+        description:
+          "內建 Web App Manifest、專屬俱樂部高清晰吉祥物圖示組（含 Android 自適應裁切安全區與 iOS 主畫面圖示）、輕量 Service Worker 弱網離線提示頁，以及 Android 一鍵安裝與 iPhone 加入主畫面步驟引導。",
+        badge: "NEW",
+      },
+      {
         title: "首頁頂端定時翻頁跑馬燈與後台順序管理",
         description:
           "首頁與賽事頁頂端狀態欄升級為定時翻頁跑馬燈（支援垂直翻頁動畫、懸停暫停與手動上下頁切換），並可於系統管理後台（/admin）新增、編輯、刪除及拖曳／上下鍵調整顯示順序與翻頁秒數。",
@@ -190,6 +196,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "新增系統管理後台（/admin）：受密碼與防暴力破解保護，集中列出全部賽事 Session 並提供顯示／重設密碼、免密一鍵修改賽程、刪除賽程，以及首頁 Live Preview 開關、後端輪詢頻率（5～300 秒）與全站公告等系統功能開關。",
       "精簡首頁版面移除非必要資訊，並於選手與分組分頁新增「匯出選手分組名單」（支援 Excel 雙工作表、高解析度分組海報 PNG 與一鍵複製 LINE 分組清單）。",
       "首頁頂端狀態欄升級為定時翻頁跑馬燈公告欄（具翻頁動畫、懸停暫停與手動切換），並於 /admin 管理後台新增跑馬燈文字清單編輯、拖曳／上下鍵調整順序與翻頁秒數設定。",
+      "全面升級為可安裝至手機主畫面的 PWA（Web App）：依俱樂部吉祥物原圖精簡繪製全尺寸 App 圖示（180 / 192 / 512 與 Android Maskable 版），並加入 Manifest、輕量 Service Worker、弱網離線頁與首頁「安裝 App」一鍵安裝／iOS 加入主畫面引導。",
     ],
   },
   {
