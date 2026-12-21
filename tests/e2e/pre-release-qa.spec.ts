@@ -165,6 +165,13 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
     await page.waitForURL(/\/t\/[a-z]{8}$/);
 
+    // Verify clean Bracket SVG: no "CHAMPIONSHIP KNOCKOUT BRACKET" kicker, Option B 3-step Podium Honor Board visible
+    const bracketSvg = page.locator("svg:has([data-testid='bracket-podium-honor-board'])").first();
+    await expect(bracketSvg).toBeVisible();
+    await expect(bracketSvg).not.toContainText("CHAMPIONSHIP KNOCKOUT BRACKET");
+    await expect(page.getByTestId("bracket-podium-honor-board")).toContainText("★ 冠軍 ★");
+    await expect(page.getByTestId("bracket-podium-honor-board")).toContainText("劉士銘");
+
     // Click an individual interactive SVG match edit hitbox (✎) to verify zero occlusion
     const editNode = page.locator('svg g[data-export-hide="true"] g.cursor-pointer').first();
     await expect(editNode).toBeVisible();
@@ -459,6 +466,45 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toBeVisible();
     await expect(page.getByTestId(`tournament-status-${createdSlug}`)).toHaveText("已完成");
     await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toContainText("冠軍：劉士銘");
+
+    // Advanced users CAN pin & archive, CANNOT see Delete button, and API delete MUST return 403!
+    await expect(page.getByTestId(`pin-btn-${createdSlug}`)).toBeVisible();
+    await expect(page.getByTestId(`archive-btn-${createdSlug}`)).toBeVisible();
+    await expect(page.getByTestId(`delete-btn-${createdSlug}`)).toHaveCount(0);
+    const advDeleteRes = await page.request.post(`/api/tournaments/${createdSlug}/manage`, {
+      data: { action: "delete" },
+    });
+    expect(advDeleteRes.status()).toBe(403);
+
+    // Pin tournament to homepage -> verify pinned showcase is visible publicly (even when logged out!)
+    await page.getByTestId(`pin-btn-${createdSlug}`).click();
+    await expect(page.getByTestId(`tournament-pinned-badge-${createdSlug}`)).toBeVisible();
+    await expect(page.getByTestId("home-pinned-tournament-card")).toBeVisible();
+    await expect(page.getByTestId("home-pinned-tournament-card")).toContainText("後台管理實測賽");
+
+    // Archive tournament -> moves into "已封存的比賽清單" & automatically unpins
+    await page.getByTestId(`archive-btn-${createdSlug}`).click();
+    await expect(page.getByTestId(`archived-tournament-card-${createdSlug}`)).toBeVisible();
+    await expect(page.getByTestId("home-pinned-tournament-card")).toHaveCount(0);
+
+    // Test "從過往賽事沿用" (including archived tournaments!) inside CreateTournamentForm
+    const expandCreate = page.getByRole("button", { name: "展開建立新賽事表單" });
+    if (await expandCreate.isVisible()) {
+      await expandCreate.click();
+    }
+    await page.getByRole("tab", { name: "沿用過往 / Config" }).click();
+    await expect(page.getByTestId("reuse-source-past-btn")).toBeVisible();
+    await page.getByLabel("選擇要沿用的過往賽事").selectOption(createdSlug);
+    await page.getByPlaceholder("例如：2026快樂小週末菁英賽").fill("從過往沿用新一屆");
+    await page.locator('input[type="password"]').fill("reuse99");
+    await page.getByRole("button", { name: "從過往賽事建立獨立賽事網址" }).click();
+    await page.waitForURL(/\/t\/[a-z]{8}$/);
+    await expect(page.getByRole("tab", { name: "選手與分組 (12)" })).toBeVisible();
+
+    // Return home & unarchive createdSlug, then open edit as advanced user
+    await page.goto("/");
+    await page.getByTestId(`unarchive-btn-${createdSlug}`).click();
+    await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toBeVisible();
     await page
       .getByTestId(`home-tournament-card-${createdSlug}`)
       .getByRole("button", { name: "進入編輯" })
@@ -467,13 +513,19 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await expect(page.getByRole("button", { name: /編輯中/ })).toBeVisible();
     await expect(page.getByRole("button", { name: "匯出高解析度 PNG" })).toBeVisible();
 
-    // Even approved advanced users CANNOT enter /admin (only kevinpkchi@gmail.com!)
+    // Even approved advanced users CANNOT enter /admin or /api/admin/analytics (only kevinpkchi@gmail.com!)
     await page.goto("/admin");
     await expect(page.getByTestId("admin-forbidden-notice")).toBeVisible();
+    expect((await page.request.get("/api/admin/analytics")).status()).toBe(403);
 
-    // 6. Switch back to owner kevinpkchi@gmail.com -> remove coach@example.com & verify sessions + settings
+    // 6. Switch back to owner kevinpkchi@gmail.com -> verify Traffic Analytics Dashboard + remove coach@example.com
     await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
     await page.goto("/admin");
+    await expect(page.getByTestId("admin-traffic-stats")).toBeVisible();
+    await expect(page.getByTestId("admin-online-users")).not.toHaveText("—");
+    await expect(page.getByTestId("admin-today-visits")).not.toHaveText("—");
+    await expect(page.getByTestId("admin-total-visits")).not.toHaveText("—");
+    expect(Number((await page.getByTestId("admin-total-visits").innerText()).replace(/,/g, ""))).toBeGreaterThanOrEqual(1);
     page.once("dialog", (dialog) => dialog.accept());
     await page
       .getByTestId("advanced-user-row-coach@example.com")

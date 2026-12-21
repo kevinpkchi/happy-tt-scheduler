@@ -10,13 +10,33 @@ import {
   Zap,
   User,
   Users,
+  History,
+  FileJson,
 } from "lucide-react";
 import { TournamentConfigFile } from "@/types/tournament";
 import { parseConfigFile } from "@/lib/export-utils";
 
+export interface PastTournamentOption {
+  slug: string;
+  title: string;
+  eventDate?: string;
+  mode: "singles" | "doubles";
+  participantCount: number;
+  groupCount: number;
+  bracketSize: number;
+  isCompleted: boolean;
+  archived: boolean;
+}
+
+interface CreateTournamentFormProps {
+  pastTournaments?: PastTournamentOption[];
+}
+
 type CreationTab = "new" | "config" | "demo";
 
-export function CreateTournamentForm() {
+export function CreateTournamentForm({
+  pastTournaments = [],
+}: CreateTournamentFormProps) {
   const router = useRouter();
   const fileRef = useRef<HTMLInputElement>(null);
 
@@ -31,10 +51,19 @@ export function CreateTournamentForm() {
   const [groupNamingStyle, setGroupNamingStyle] = useState<"chinese" | "alpha">("chinese");
   const [password, setPassword] = useState("");
 
-  // Config import state
+  // Reuse / Config import state
+  const [reuseSource, setReuseSource] = useState<"past" | "file">(
+    pastTournaments.length > 0 ? "past" : "file"
+  );
+  const [selectedPastSlug, setSelectedPastSlug] = useState<string>(
+    pastTournaments[0]?.slug ?? ""
+  );
   const [importedConfig, setImportedConfig] = useState<TournamentConfigFile | null>(null);
   const [importMode, setImportMode] = useState<"full" | "roster-only">("roster-only");
   const [configError, setConfigError] = useState<string | null>(null);
+
+  const selectedPastTournament =
+    pastTournaments.find((p) => p.slug === selectedPastSlug) ?? pastTournaments[0] ?? null;
 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -69,9 +98,16 @@ export function CreateTournamentForm() {
       return;
     }
 
-    if (tab === "config" && !importedConfig) {
-      setError("請先上傳有效的 .json Config 設定檔");
-      return;
+    if (tab === "config") {
+      if (reuseSource === "past") {
+        if (!selectedPastTournament) {
+          setError("請先選擇一場過往賽事，或改為上傳 Config 檔案");
+          return;
+        }
+      } else if (!importedConfig) {
+        setError("請先上傳有效的 .json Config 設定檔");
+        return;
+      }
     }
 
     setSubmitting(true);
@@ -86,14 +122,23 @@ export function CreateTournamentForm() {
               password,
             }
           : tab === "config"
-            ? {
-                importedConfig,
-                importMode,
-                title: title.trim() || importedConfig!.data.title,
-                eventDate: eventDate.trim() || undefined,
-                customSlug: customSlug.trim() || undefined,
-                password,
-              }
+            ? reuseSource === "past"
+              ? {
+                  sourceTournamentSlug: selectedPastTournament!.slug,
+                  importMode,
+                  title: title.trim() || `${selectedPastTournament!.title}（沿用）`,
+                  eventDate: eventDate.trim() || undefined,
+                  customSlug: customSlug.trim() || undefined,
+                  password,
+                }
+              : {
+                  importedConfig,
+                  importMode,
+                  title: title.trim() || importedConfig!.data.title,
+                  eventDate: eventDate.trim() || undefined,
+                  customSlug: customSlug.trim() || undefined,
+                  password,
+                }
             : {
                 title: title.trim(),
                 eventDate: eventDate.trim() || undefined,
@@ -136,7 +181,7 @@ export function CreateTournamentForm() {
         {(
           [
             { id: "new", label: "建立全新賽事", shortLabel: "全新賽事" },
-            { id: "config", label: "匯入 Config 沿用", shortLabel: "匯入設定" },
+            { id: "config", label: "沿用過往 / Config", shortLabel: "過往沿用" },
             { id: "demo", label: "一鍵體驗範例", shortLabel: "體驗範例" },
           ] as const
         ).map((item) => {
@@ -180,79 +225,198 @@ export function CreateTournamentForm() {
 
         {tab === "config" && (
           <div className="space-y-3">
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".json,application/json"
-              onChange={handleConfigFile}
-              className="hidden"
-            />
-            <div
-              onClick={() => fileRef.current?.click()}
-              className="cursor-pointer border-2 border-dashed border-outline-variant hover:border-primary rounded-md p-6 text-center bg-surface-container-low hover:bg-success-container/40 transition-colors"
-            >
-              <Upload className="w-6 h-6 mx-auto text-primary mb-2" />
-              <div className="text-sm font-semibold text-on-surface mb-1">
-                上傳先前的賽事 Config (.json)
-              </div>
-              <p className="text-xs text-on-surface-variant mb-3">
-                完整回復先前賽況，或沿用固定球友名單與分組設定開新賽事
-              </p>
-              <span className="inline-block px-4 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface">
-                選擇 Config 檔案
-              </span>
+            {/* Source mode selector: Past Tournament vs JSON Config File */}
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                data-testid="reuse-source-past-btn"
+                onClick={() => {
+                  setReuseSource("past");
+                  setConfigError(null);
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-10 rounded text-xs font-bold whitespace-nowrap transition-colors ${
+                  reuseSource === "past"
+                    ? "border-2 border-primary bg-success-container text-on-success-container"
+                    : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container"
+                }`}
+              >
+                <History className="w-3.5 h-3.5 shrink-0" />
+                從過往賽事沿用
+              </button>
+              <button
+                type="button"
+                data-testid="reuse-source-file-btn"
+                onClick={() => {
+                  setReuseSource("file");
+                  setError(null);
+                }}
+                className={`flex items-center justify-center gap-1.5 px-3 py-2 min-h-10 rounded text-xs font-bold whitespace-nowrap transition-colors ${
+                  reuseSource === "file"
+                    ? "border-2 border-primary bg-success-container text-on-success-container"
+                    : "border border-outline-variant bg-surface-container-lowest text-on-surface-variant hover:bg-surface-container"
+                }`}
+              >
+                <FileJson className="w-3.5 h-3.5 shrink-0" />
+                上傳 Config 檔案
+              </button>
             </div>
 
-            {configError && (
-              <div className="flex items-center gap-2 text-xs text-error bg-error-container border border-error/30 rounded px-3 py-2">
-                <AlertCircle className="w-4 h-4 shrink-0" />
-                {configError}
-              </div>
-            )}
+            {reuseSource === "past" ? (
+              pastTournaments.length === 0 ? (
+                <div className="rounded-md border border-dashed border-outline-variant bg-surface-container-lowest p-4 text-center text-xs text-on-surface-variant space-y-1.5">
+                  <div>目前系統尚無可沿用的過往賽事。</div>
+                  <div>您可先建立新賽事，或切換至「上傳 Config 檔案」。</div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <label className="flex flex-col gap-1.5">
+                    <span className="text-xs font-semibold text-on-surface">
+                      選擇過往賽事（含已封存賽事）
+                    </span>
+                    <select
+                      aria-label="選擇要沿用的過往賽事"
+                      value={selectedPastTournament?.slug ?? ""}
+                      onChange={(e) => setSelectedPastSlug(e.target.value)}
+                      className="w-full rounded border border-outline-variant bg-surface-container-lowest px-3 py-2.5 text-base sm:text-sm text-on-surface focus:outline-none focus:border-primary"
+                    >
+                      {pastTournaments.map((p) => (
+                        <option key={p.slug} value={p.slug}>
+                          {p.title}
+                          {p.eventDate ? `（${p.eventDate}）` : ""} ・{" "}
+                          {p.mode === "doubles" ? "雙打" : "單打"} ・ {p.participantCount} 人 ・{" "}
+                          {p.groupCount} 組
+                          {p.archived ? " [已封存]" : p.isCompleted ? " [已完成]" : ""}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
 
-            {importedConfig && (
-              <div className="rounded bg-success-container border border-primary/25 p-3.5 space-y-3">
-                <div className="flex items-center gap-2 text-on-success-container font-semibold text-xs">
-                  <CheckCircle2 className="w-4 h-4 text-primary" />
-                  已讀取：{importedConfig.data.title}（
-                  <span className="font-mono tabular-nums">
-                    {importedConfig.data.participants.length}
-                  </span>{" "}
-                  位選手 ／{" "}
-                  <span className="font-mono tabular-nums">
-                    {importedConfig.data.groups.length}
-                  </span>{" "}
-                  組）
-                </div>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                  <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
-                    <input
-                      type="radio"
-                      name="importMode"
-                      checked={importMode === "roster-only"}
-                      onChange={() => setImportMode("roster-only")}
-                      className="mt-0.5 accent-primary"
-                    />
-                    <div>
-                      <div className="font-semibold text-on-surface">僅沿用名單與設定</div>
-                      <div className="text-[11px] text-on-surface-variant">清空舊比分開新一屆</div>
+                  {selectedPastTournament && (
+                    <div className="rounded bg-success-container border border-primary/25 p-3.5 space-y-3">
+                      <div className="flex items-center gap-2 text-on-success-container font-semibold text-xs">
+                        <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />
+                        <span>
+                          已選擇：{selectedPastTournament.title}（
+                          <span className="font-mono tabular-nums">
+                            {selectedPastTournament.participantCount}
+                          </span>{" "}
+                          位選手 ／{" "}
+                          <span className="font-mono tabular-nums">
+                            {selectedPastTournament.groupCount}
+                          </span>{" "}
+                          組）
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="importMode"
+                            checked={importMode === "roster-only"}
+                            onChange={() => setImportMode("roster-only")}
+                            className="mt-0.5 accent-primary"
+                          />
+                          <div>
+                            <div className="font-semibold text-on-surface">僅沿用名單與設定</div>
+                            <div className="text-[11px] text-on-surface-variant">清空舊比分開新一屆</div>
+                          </div>
+                        </label>
+                        <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                          <input
+                            type="radio"
+                            name="importMode"
+                            checked={importMode === "full"}
+                            onChange={() => setImportMode("full")}
+                            className="mt-0.5 accent-primary"
+                          />
+                          <div>
+                            <div className="font-semibold text-on-surface">完整複製所有賽況</div>
+                            <div className="text-[11px] text-on-surface-variant">保留全部比分與備註</div>
+                          </div>
+                        </label>
+                      </div>
                     </div>
-                  </label>
-                  <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
-                    <input
-                      type="radio"
-                      name="importMode"
-                      checked={importMode === "full"}
-                      onChange={() => setImportMode("full")}
-                      className="mt-0.5 accent-primary"
-                    />
-                    <div>
-                      <div className="font-semibold text-on-surface">完整還原所有賽況</div>
-                      <div className="text-[11px] text-on-surface-variant">保留全部比分與備註</div>
-                    </div>
-                  </label>
+                  )}
                 </div>
-              </div>
+              )
+            ) : (
+              <>
+                <input
+                  ref={fileRef}
+                  type="file"
+                  accept=".json,application/json"
+                  onChange={handleConfigFile}
+                  className="hidden"
+                />
+                <div
+                  onClick={() => fileRef.current?.click()}
+                  className="cursor-pointer border-2 border-dashed border-outline-variant hover:border-primary rounded-md p-6 text-center bg-surface-container-low hover:bg-success-container/40 transition-colors"
+                >
+                  <Upload className="w-6 h-6 mx-auto text-primary mb-2" />
+                  <div className="text-sm font-semibold text-on-surface mb-1">
+                    上傳先前的賽事 Config (.json)
+                  </div>
+                  <p className="text-xs text-on-surface-variant mb-3">
+                    完整回復先前賽況，或沿用固定球友名單與分組設定開新賽事
+                  </p>
+                  <span className="inline-block px-4 py-1.5 rounded border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface">
+                    選擇 Config 檔案
+                  </span>
+                </div>
+
+                {configError && (
+                  <div className="flex items-center gap-2 text-xs text-error bg-error-container border border-error/30 rounded px-3 py-2">
+                    <AlertCircle className="w-4 h-4 shrink-0" />
+                    {configError}
+                  </div>
+                )}
+
+                {importedConfig && (
+                  <div className="rounded bg-success-container border border-primary/25 p-3.5 space-y-3">
+                    <div className="flex items-center gap-2 text-on-success-container font-semibold text-xs">
+                      <CheckCircle2 className="w-4 h-4 text-primary" />
+                      已讀取：{importedConfig.data.title}（
+                      <span className="font-mono tabular-nums">
+                        {importedConfig.data.participants.length}
+                      </span>{" "}
+                      位選手 ／{" "}
+                      <span className="font-mono tabular-nums">
+                        {importedConfig.data.groups.length}
+                      </span>{" "}
+                      組）
+                    </div>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                      <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                        <input
+                          type="radio"
+                          name="importMode"
+                          checked={importMode === "roster-only"}
+                          onChange={() => setImportMode("roster-only")}
+                          className="mt-0.5 accent-primary"
+                        />
+                        <div>
+                          <div className="font-semibold text-on-surface">僅沿用名單與設定</div>
+                          <div className="text-[11px] text-on-surface-variant">清空舊比分開新一屆</div>
+                        </div>
+                      </label>
+                      <label className="flex items-start gap-2 rounded bg-surface-container-lowest border border-outline-variant p-2.5 cursor-pointer text-xs">
+                        <input
+                          type="radio"
+                          name="importMode"
+                          checked={importMode === "full"}
+                          onChange={() => setImportMode("full")}
+                          className="mt-0.5 accent-primary"
+                        />
+                        <div>
+                          <div className="font-semibold text-on-surface">完整還原所有賽況</div>
+                          <div className="text-[11px] text-on-surface-variant">保留全部比分與備註</div>
+                        </div>
+                      </label>
+                    </div>
+                  </div>
+                )}
+              </>
             )}
           </div>
         )}
@@ -442,7 +606,9 @@ export function CreateTournamentForm() {
               : tab === "demo"
                 ? "建立範例賽事並立即體驗"
                 : tab === "config"
-                  ? "從 Config 建立獨立賽事網址"
+                  ? reuseSource === "past"
+                    ? "從過往賽事建立獨立賽事網址"
+                    : "從 Config 建立獨立賽事網址"
                   : "建立賽事並產生獨立網址"}
           </span>
         </button>

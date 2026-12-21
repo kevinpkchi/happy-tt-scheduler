@@ -29,6 +29,7 @@ import {
   TournamentConfigFileSchema,
   TournamentDataSchema,
 } from "@/types/tournament";
+import { getTaipeiDateKey, summarizeSiteAnalytics } from "@/lib/db";
 
 describe("Short Slugs & Security Auth Utilities", () => {
   it("generates strictly 8-character lowercase English slugs with low collision rate", () => {
@@ -234,10 +235,39 @@ describe("Rich Note & Schema Validation", () => {
 
     const parsedSettings = SystemSettingsSchema.safeParse({
       advancedUsers: [{ email: "Coach@Example.COM", note: "王教練" }],
+      pinnedTournamentSlug: "yqbxogux",
     });
     expect(parsedSettings.success).toBe(true);
     if (parsedSettings.success) {
       expect(parsedSettings.data.advancedUsers[0].email).toBe("coach@example.com");
+      expect(parsedSettings.data.pinnedTournamentSlug).toBe("yqbxogux");
     }
+  });
+
+  it("summarizes site traffic analytics (total visits, Taipei daily visits, and 5-min online users)", () => {
+    const nowMs = Date.parse("2026-12-21T10:00:00.000Z"); // 2026-12-21 18:00 Asia/Taipei
+    expect(getTaipeiDateKey(new Date(nowMs))).toBe("2026-12-21");
+
+    const summary = summarizeSiteAnalytics(
+      {
+        totalVisits: 128,
+        dailyVisits: {
+          "2026-12-20": 40,
+          "2026-12-21": 15,
+        },
+        activeSessions: {
+          v_active_1: nowMs - 30_000, // 30s ago -> online
+          v_active_2: nowMs - 4 * 60_000, // 4m ago -> online
+          v_expired: nowMs - 6 * 60_000, // 6m ago -> offline
+        },
+        updatedAt: new Date(nowMs).toISOString(),
+      },
+      nowMs
+    );
+
+    expect(summary.totalVisits).toBe(128);
+    expect(summary.todayVisits).toBe(15);
+    expect(summary.onlineUsers).toBe(2);
+    expect(summary.todayDate).toBe("2026-12-21");
   });
 });

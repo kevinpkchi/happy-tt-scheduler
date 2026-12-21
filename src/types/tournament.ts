@@ -145,6 +145,7 @@ export const TournamentSettingsSchema = z.object({
 export const TournamentDataSchema = z.object({
   schemaVersion: z.literal(1),
   title: z.string().min(1).max(120),
+  archived: z.boolean().optional(),
   settings: TournamentSettingsSchema,
   display: TournamentDisplaySettingsSchema,
   participants: z.array(ParticipantSchema).max(128),
@@ -190,6 +191,7 @@ export const SystemSettingsSchema = z.object({
     .default(DEFAULT_TICKER_MESSAGES),
   tickerIntervalSeconds: z.number().int().min(2).max(60).default(5),
   advancedUsers: z.array(AdvancedUserEntrySchema).max(200).default([]),
+  pinnedTournamentSlug: z.string().max(64).nullable().default(null),
 });
 
 export type SystemSettings = z.infer<typeof SystemSettingsSchema>;
@@ -204,6 +206,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   tickerMessages: [...DEFAULT_TICKER_MESSAGES],
   tickerIntervalSeconds: 5,
   advancedUsers: [],
+  pinnedTournamentSlug: null,
 };
 
 export function resolveTickerMessages(
@@ -303,4 +306,19 @@ export interface DetailedPlayerResult {
   pointsLost: number;
   pointRatio: number | null;
   records: PlayerMatchRecord[];
+}
+
+export interface SiteAnalyticsRecord {
+  totalVisits: number;
+  dailyVisits: Record<string, number>;
+  activeSessions: Record<string, number>;
+  updatedAt: string;
+}
+
+export interface SiteAnalyticsSummary {
+  totalVisits: number;
+  todayVisits: number;
+  onlineUsers: number;
+  todayDate: string;
+  updatedAt: string;
 }

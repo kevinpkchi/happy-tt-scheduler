@@ -19,6 +19,13 @@ import {
   AlertCircle,
   Loader2,
   Clock,
+  Pin,
+  PinOff,
+  Archive,
+  ArchiveRestore,
+  Trash2,
+  ChevronDown,
+  ChevronUp,
 } from "lucide-react";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
 
@@ -33,6 +40,7 @@ export interface HomeTournamentSummary {
   bracketSize: number;
   isCompleted: boolean;
   champion: string | null;
+  archived: boolean;
   updatedAt: string;
   createdAt: string;
 }
@@ -50,6 +58,7 @@ interface HomePortalProps {
   ownerEmail: string;
   enablePublicCreation: boolean;
   tournaments: HomeTournamentSummary[];
+  initialPinnedSlug?: string | null;
   authError?: string | null;
 }
 
@@ -92,25 +101,117 @@ export function HomePortal({
   ownerEmail,
   enablePublicCreation,
   tournaments,
+  initialPinnedSlug = null,
   authError,
 }: HomePortalProps) {
   const router = useRouter();
+  const [items, setItems] = useState<HomeTournamentSummary[]>(tournaments);
+  const [pinnedSlug, setPinnedSlug] = useState<string | null>(initialPinnedSlug);
   const [search, setSearch] = useState("");
   const [openingSlug, setOpeningSlug] = useState<string | null>(null);
+  const [busySlug, setBusySlug] = useState<string | null>(null);
   const [loggingOut, setLoggingOut] = useState(false);
-  const [showCreatePanel, setShowCreatePanel] = useState(tournaments.length === 0);
+  const [showArchived, setShowArchived] = useState(true);
+  const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
+  const [showCreatePanel, setShowCreatePanel] = useState(
+    tournaments.filter((t) => !t.archived).length === 0
+  );
 
-  const filteredTournaments = useMemo(() => {
+  const showNotice = (ok: boolean, text: string) => {
+    setToast({ ok, text });
+    setTimeout(() => setToast(null), 3200);
+  };
+
+  const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
-    if (!q) return tournaments;
-    return tournaments.filter(
+    if (!q) return items;
+    return items.filter(
       (t) =>
         t.title.toLowerCase().includes(q) ||
         t.slug.toLowerCase().includes(q) ||
         t.subtitle.toLowerCase().includes(q) ||
         (t.eventDate ?? "").toLowerCase().includes(q)
     );
-  }, [tournaments, search]);
+  }, [items, search]);
+
+  const activeTournaments = useMemo(
+    () =>
+      filteredItems
+        .filter((t) => !t.archived)
+        .sort((a, b) => {
+          if (a.slug === pinnedSlug) return -1;
+          if (b.slug === pinnedSlug) return 1;
+          return 0;
+        }),
+    [filteredItems, pinnedSlug]
+  );
+
+  const archivedTournaments = useMemo(
+    () => filteredItems.filter((t) => t.archived),
+    [filteredItems]
+  );
+
+  const handleManageAction = async (
+    target: HomeTournamentSummary,
+    action: "archive" | "unarchive" | "pin" | "unpin" | "delete"
+  ) => {
+    if (action === "delete") {
+      if (
+        !window.confirm(
+          `確定要永久刪除比賽「${target.title}」（/t/${target.slug}）嗎？此動作無法復原！`
+        )
+      ) {
+        return;
+      }
+    }
+
+    setBusySlug(target.slug);
+    try {
+      const res = await fetch(
+        `/api/tournaments/${encodeURIComponent(target.slug)}/manage`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ action }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) {
+        showNotice(false, json.error || "操作失敗，請稍後再試");
+        return;
+      }
+
+      if (action === "delete") {
+        setItems((prev) => prev.filter((x) => x.slug !== target.slug));
+        setPinnedSlug(json.pinnedTournamentSlug ?? null);
+        showNotice(true, `已永久刪除「${target.title}」`);
+      } else if (action === "archive" || action === "unarchive") {
+        const nextArch = action === "archive";
+        setItems((prev) =>
+          prev.map((x) => (x.slug === target.slug ? { ...x, archived: nextArch } : x))
+        );
+        setPinnedSlug(json.pinnedTournamentSlug ?? null);
+        showNotice(
+          true,
+          nextArch
+            ? `已將「${target.title}」移至已封存清單`
+            : `已將「${target.title}」取消封存並還原`
+        );
+      } else if (action === "pin") {
+        setPinnedSlug(target.slug);
+        showNotice(true, `已置頂分享「${target.title}」，訪客開啟首頁即可直接看到賽況！`);
+      } else if (action === "unpin") {
+        setPinnedSlug(null);
+        showNotice(true, `已取消「${target.title}」的首頁置頂分享`);
+      }
+
+      router.refresh();
+    } catch {
+      showNotice(false, "網路連線異常，請稍後再試");
+    } finally {
+      setBusySlug(null);
+    }
+  };
 
   const handleLogout = async () => {
     setLoggingOut(true);
@@ -292,22 +393,40 @@ export function HomePortal({
         </div>
       </div>
 
-      {/* Created Tournaments List */}
+      {toast && (
+        <div
+          role="status"
+          className={`rounded-lg border px-3.5 py-2.5 text-xs font-bold flex items-center gap-2 ${
+            toast.ok
+              ? "bg-success-container border-tertiary/40 text-on-success-container"
+              : "bg-error-container border-error/40 text-on-error-container"
+          }`}
+        >
+          {toast.ok ? (
+            <CheckCircle2 className="w-4 h-4 text-tertiary shrink-0" />
+          ) : (
+            <AlertCircle className="w-4 h-4 text-error shrink-0" />
+          )}
+          <span>{toast.text}</span>
+        </div>
+      )}
+
+      {/* Active Created Tournaments List */}
       <section className="rounded-xl border border-outline-variant bg-surface-container-low p-4 sm:p-5 paper-shadow space-y-3.5">
         <div className="flex flex-wrap items-center justify-between gap-2.5">
           <div>
             <h2 className="font-display font-extrabold text-base sm:text-lg text-on-surface flex items-center gap-2">
               <Trophy className="w-4 h-4 text-secondary shrink-0" />
-              已建立的比賽清單 ({tournaments.length})
+              已建立的比賽清單 ({activeTournaments.length})
             </h2>
             <p className="text-xs text-on-surface-variant mt-0.5">
               {isAdvanced
-                ? "可直接點擊「進入編輯」安排賽程、記分或匯出分組圖"
+                ? "可直接編輯賽程、置頂分享至首頁給球友看，或封存收納"
                 : "點擊比賽可檢視即時賽況與成績"}
             </p>
           </div>
 
-          {tournaments.length > 3 && (
+          {items.length > 3 && (
             <div className="relative flex items-center w-full sm:w-auto">
               <Search className="w-3.5 h-3.5 text-on-surface-variant absolute left-2.5 pointer-events-none" />
               <input
@@ -321,27 +440,45 @@ export function HomePortal({
           )}
         </div>
 
-        {filteredTournaments.length === 0 ? (
+        {activeTournaments.length === 0 ? (
           <div className="rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest/60 p-6 text-center text-xs text-on-surface-variant">
-            {tournaments.length === 0
-              ? "目前尚未建立任何比賽。"
+            {items.filter((t) => !t.archived).length === 0
+              ? "目前沒有進行中或未封存的比賽。"
               : "找不到符合搜尋條件的比賽。"}
           </div>
         ) : (
-          <div className="space-y-2.5 max-h-[420px] overflow-y-auto pr-0.5" data-testid="home-tournaments-list">
-            {filteredTournaments.map((t) => {
+          <div
+            className="space-y-2.5 max-h-[460px] overflow-y-auto pr-0.5"
+            data-testid="home-tournaments-list"
+          >
+            {activeTournaments.map((t) => {
               const isOpening = openingSlug === t.slug;
+              const isBusy = busySlug === t.slug;
+              const isPinned = pinnedSlug === t.slug;
               return (
                 <div
                   key={t.slug}
                   data-testid={`home-tournament-card-${t.slug}`}
-                  className="rounded-lg border border-outline-variant bg-surface-container-lowest p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3 hover:border-primary/60 transition-colors"
+                  className={`rounded-lg border bg-surface-container-lowest p-3.5 flex flex-col gap-3 transition-colors ${
+                    isPinned
+                      ? "border-secondary/80 ring-1 ring-secondary/40"
+                      : "border-outline-variant hover:border-primary/60"
+                  }`}
                 >
                   <div className="min-w-0 space-y-1">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <span className="font-display font-bold text-sm text-on-surface break-words">
                         {t.title}
                       </span>
+                      {isPinned && (
+                        <span
+                          data-testid={`tournament-pinned-badge-${t.slug}`}
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary text-on-secondary text-[10px] font-extrabold whitespace-nowrap"
+                        >
+                          <Pin className="w-3 h-3 shrink-0" />
+                          首頁置頂分享
+                        </span>
+                      )}
                       {t.isCompleted ? (
                         <span
                           data-testid={`tournament-status-${t.slug}`}
@@ -387,28 +524,80 @@ export function HomePortal({
                     </div>
                   </div>
 
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-1.5">
                     <Link
                       href={`/t/${t.slug}`}
-                      className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
+                      className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
                     >
                       <ExternalLink className="w-3.5 h-3.5 shrink-0" />
                       檢視賽況
                     </Link>
 
                     {isAdvanced && (
+                      <>
+                        <button
+                          type="button"
+                          disabled={isOpening || isBusy}
+                          onClick={() => void handleOpenEdit(t.slug)}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                        >
+                          {isOpening ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          ) : (
+                            <Pencil className="w-3.5 h-3.5 shrink-0" />
+                          )}
+                          進入編輯
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          data-testid={`pin-btn-${t.slug}`}
+                          onClick={() =>
+                            void handleManageAction(t, isPinned ? "unpin" : "pin")
+                          }
+                          className={`inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded border text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50 ${
+                            isPinned
+                              ? "bg-secondary text-on-secondary border-secondary"
+                              : "border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface"
+                          }`}
+                        >
+                          {isPinned ? (
+                            <>
+                              <PinOff className="w-3.5 h-3.5 shrink-0" />
+                              取消置頂
+                            </>
+                          ) : (
+                            <>
+                              <Pin className="w-3.5 h-3.5 shrink-0" />
+                              置頂分享
+                            </>
+                          )}
+                        </button>
+
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          data-testid={`archive-btn-${t.slug}`}
+                          onClick={() => void handleManageAction(t, "archive")}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0 disabled:opacity-50"
+                        >
+                          <Archive className="w-3.5 h-3.5 shrink-0" />
+                          封存
+                        </button>
+                      </>
+                    )}
+
+                    {isAdmin && (
                       <button
                         type="button"
-                        disabled={isOpening}
-                        onClick={() => void handleOpenEdit(t.slug)}
-                        className="flex-1 sm:flex-initial inline-flex items-center justify-center gap-1 px-3 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                        disabled={isBusy}
+                        data-testid={`delete-btn-${t.slug}`}
+                        onClick={() => void handleManageAction(t, "delete")}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-9 rounded border border-error/40 bg-error-container/70 text-on-error-container hover:bg-error-container text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
                       >
-                        {isOpening ? (
-                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
-                        ) : (
-                          <Pencil className="w-3.5 h-3.5 shrink-0" />
-                        )}
-                        進入編輯
+                        <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                        刪除
                       </button>
                     )}
                   </div>
@@ -419,11 +608,151 @@ export function HomePortal({
         )}
       </section>
 
+      {/* Archived Tournaments Section */}
+      <section
+        data-testid="archived-tournaments-section"
+        className="rounded-xl border border-outline-variant bg-surface-container-low p-4 sm:p-5 paper-shadow space-y-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="font-display font-extrabold text-sm sm:text-base text-on-surface flex items-center gap-2">
+              <Archive className="w-4 h-4 text-on-surface-variant shrink-0" />
+              已封存的比賽清單 ({archivedTournaments.length})
+            </h2>
+            <p className="text-[11px] text-on-surface-variant mt-0.5">
+              過往賽事封存後收納於此，仍可檢視賽況或於建立新賽事時直接沿用名單
+            </p>
+          </div>
+          {archivedTournaments.length > 0 && (
+            <button
+              type="button"
+              onClick={() => setShowArchived((v) => !v)}
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
+            >
+              {showArchived ? (
+                <>
+                  <ChevronUp className="w-3.5 h-3.5 shrink-0" />
+                  收合清單
+                </>
+              ) : (
+                <>
+                  <ChevronDown className="w-3.5 h-3.5 shrink-0" />
+                  展開清單
+                </>
+              )}
+            </button>
+          )}
+        </div>
+
+        {archivedTournaments.length === 0 ? (
+          <div className="rounded-lg border border-dashed border-outline-variant bg-surface-container-lowest/50 p-4 text-center text-xs text-on-surface-variant">
+            目前尚無已封存的比賽。
+          </div>
+        ) : (
+          showArchived && (
+            <div
+              className="space-y-2 max-h-[300px] overflow-y-auto pr-0.5"
+              data-testid="archived-tournaments-list"
+            >
+              {archivedTournaments.map((t) => {
+                const isBusy = busySlug === t.slug;
+                return (
+                  <div
+                    key={t.slug}
+                    data-testid={`archived-tournament-card-${t.slug}`}
+                    className="rounded-lg border border-outline-variant/80 bg-surface-container-lowest/80 p-3 flex flex-col gap-2.5"
+                  >
+                    <div className="min-w-0 space-y-1">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="font-display font-bold text-sm text-on-surface/90 break-words">
+                          {t.title}
+                        </span>
+                        <span className="px-1.5 py-0.5 rounded-full bg-surface-container-high text-on-surface-variant text-[10px] font-bold whitespace-nowrap">
+                          已封存
+                        </span>
+                        {t.isCompleted ? (
+                          <span
+                            data-testid={`tournament-status-${t.slug}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container border border-tertiary/50 text-on-success-container text-[10px] font-bold whitespace-nowrap"
+                          >
+                            <CheckCircle2 className="w-3 h-3 text-tertiary shrink-0" />
+                            已完成
+                          </span>
+                        ) : (
+                          <span
+                            data-testid={`tournament-status-${t.slug}`}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/70 border border-secondary/40 text-on-secondary-container text-[10px] font-bold whitespace-nowrap"
+                          >
+                            <Clock className="w-3 h-3 text-secondary shrink-0" />
+                            進行中
+                          </span>
+                        )}
+                      </div>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-on-surface-variant font-mono tabular-nums">
+                        {t.isCompleted && t.champion && (
+                          <span className="inline-flex items-center gap-1 text-secondary font-bold font-sans">
+                            <Trophy className="w-3 h-3 shrink-0" />
+                            冠軍：{t.champion}
+                          </span>
+                        )}
+                        {t.eventDate && (
+                          <span className="inline-flex items-center gap-1">
+                            <Calendar className="w-3 h-3 shrink-0" />
+                            {t.eventDate.replace(/-/g, "/")}
+                          </span>
+                        )}
+                        <span>
+                          {t.participantCount} 人 · {t.groupCount} 組 · {t.bracketSize} 強
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <Link
+                        href={`/t/${t.slug}`}
+                        className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-xs font-semibold text-on-surface whitespace-nowrap shrink-0"
+                      >
+                        <ExternalLink className="w-3.5 h-3.5 shrink-0" />
+                        檢視賽況
+                      </Link>
+                      {isAdvanced && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          data-testid={`unarchive-btn-${t.slug}`}
+                          onClick={() => void handleManageAction(t, "unarchive")}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-primary/50 bg-primary/10 text-primary hover:bg-primary/15 text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                        >
+                          <ArchiveRestore className="w-3.5 h-3.5 shrink-0" />
+                          取消封存
+                        </button>
+                      )}
+                      {isAdmin && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          data-testid={`delete-btn-${t.slug}`}
+                          onClick={() => void handleManageAction(t, "delete")}
+                          className="inline-flex items-center justify-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-error/40 bg-error-container/70 text-on-error-container hover:bg-error-container text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                        >
+                          <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                          刪除
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )
+        )}
+      </section>
+
       {/* Advanced User Creation Section OR Viewer Upgrade Notice */}
       {isAdvanced ? (
         enablePublicCreation || isAdmin ? (
           <div className="space-y-2.5">
-            {tournaments.length > 0 && (
+            {items.length > 0 && (
               <button
                 type="button"
                 onClick={() => setShowCreatePanel((v) => !v)}
@@ -433,7 +762,9 @@ export function HomePortal({
                 {showCreatePanel ? "收合「建立新賽事」表單" : "展開建立新賽事表單"}
               </button>
             )}
-            {(showCreatePanel || tournaments.length === 0) && <CreateTournamentForm />}
+            {(showCreatePanel || items.length === 0) && (
+              <CreateTournamentForm pastTournaments={items} />
+            )}
           </div>
         ) : (
           <div className="rounded-xl border border-outline-variant bg-surface-container-low p-6 text-center space-y-2 paper-shadow">

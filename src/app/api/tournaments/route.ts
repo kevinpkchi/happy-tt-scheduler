@@ -35,8 +35,64 @@ const CreateTournamentRequestSchema = z.object({
   eventDate: z.string().max(40).optional(),
   useDemo: z.boolean().optional(),
   importedConfig: TournamentConfigFileSchema.optional(),
+  sourceTournamentSlug: z.string().min(1).max(64).optional(),
   importMode: z.enum(["full", "roster-only"]).optional(),
 });
+
+function cloneTournamentForReuse(
+  sourceData: TournamentData,
+  opts: {
+    title?: string;
+    eventDate?: string;
+    importMode?: "full" | "roster-only";
+  }
+): TournamentData {
+  const base = structuredClone(sourceData);
+  base.archived = false;
+  if (opts.title?.trim()) {
+    base.title = opts.title.trim();
+    base.display.watermark = opts.title.trim();
+  }
+  if (opts.eventDate?.trim()) {
+    base.settings.eventDate = opts.eventDate.trim();
+  } else if (opts.importMode === "roster-only") {
+    // Starting a new edition from an old roster: don't silently reuse the previous edition's date
+    base.settings.eventDate = undefined;
+  }
+  if (opts.importMode === "roster-only") {
+    // Keep participants, groups, settings, display; reset all match scores and brackets
+    base.groups = base.groups.map((g) => ({ ...g, manualOrder: undefined }));
+    base.roundRobinMatches = syncRoundRobinMatches(base.groups, []);
+    base.brackets.main = createEmptyBracket(
+      "main",
+      base.brackets.main.title || "決賽單淘汰賽程",
+      base.brackets.main.size,
+      base.brackets.main.hasThirdPlacePlayoff,
+      base.brackets.main.format
+    );
+    if (base.brackets.consolation) {
+      base.brackets.consolation = createEmptyBracket(
+        "consolation",
+        base.brackets.consolation.title || "安慰賽（乙組決賽）",
+        base.brackets.consolation.size,
+        base.brackets.consolation.hasThirdPlacePlayoff,
+        base.brackets.consolation.format
+      );
+    }
+    if (base.brackets.extra && base.brackets.extra.length > 0) {
+      base.brackets.extra = base.brackets.extra.map((eb) =>
+        createEmptyBracket(
+          eb.id,
+          eb.title,
+          eb.size,
+          eb.hasThirdPlacePlayoff,
+          eb.format
+        )
+      );
+    }
+  }
+  return base;
+}
 
 export async function POST(req: Request) {
   try {
@@ -90,37 +146,24 @@ export async function POST(req: Request) {
         tournamentData.settings.eventDate = input.eventDate.trim();
       }
     } else if (input.importedConfig) {
-      const base = structuredClone(input.importedConfig.data);
-      if (input.title?.trim()) {
-        base.title = input.title.trim();
-        base.display.watermark = input.title.trim();
-      }
-      if (input.eventDate?.trim()) {
-        base.settings.eventDate = input.eventDate.trim();
-      } else if (input.importMode === "roster-only") {
-        // Starting a new edition from an old roster: don't silently reuse the previous edition's date
-        base.settings.eventDate = undefined;
-      }
-      if (input.importMode === "roster-only") {
-        // Keep participants, groups, settings, display; reset all match scores and brackets
-        base.groups = base.groups.map((g) => ({ ...g, manualOrder: undefined }));
-        base.roundRobinMatches = syncRoundRobinMatches(base.groups, []);
-        base.brackets.main = createEmptyBracket(
-          "main",
-          base.brackets.main.title || "決賽單淘汰賽程",
-          base.brackets.main.size,
-          base.brackets.main.hasThirdPlacePlayoff
+      tournamentData = cloneTournamentForReuse(input.importedConfig.data, {
+        title: input.title,
+        eventDate: input.eventDate,
+        importMode: input.importMode ?? "roster-only",
+      });
+    } else if (input.sourceTournamentSlug) {
+      const source = await dbGetTournament(input.sourceTournamentSlug.trim());
+      if (!source) {
+        return NextResponse.json(
+          { error: "找不到要沿用的過往賽事，可能已被刪除。" },
+          { status: 404 }
         );
-        if (base.brackets.consolation) {
-          base.brackets.consolation = createEmptyBracket(
-            "consolation",
-            base.brackets.consolation.title || "安慰賽（乙組決賽）",
-            base.brackets.consolation.size,
-            base.brackets.consolation.hasThirdPlacePlayoff
-          );
-        }
       }
-      tournamentData = base;
+      tournamentData = cloneTournamentForReuse(source.data, {
+        title: input.title,
+        eventDate: input.eventDate,
+        importMode: input.importMode ?? "roster-only",
+      });
     } else {
       if (!input.title?.trim()) {
         return NextResponse.json({ error: "請輸入賽事名稱" }, { status: 400 });

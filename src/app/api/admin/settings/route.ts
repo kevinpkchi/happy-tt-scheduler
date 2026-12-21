@@ -52,6 +52,10 @@ export async function PUT(req: Request) {
         incoming?.advancedUsers !== undefined
           ? incoming.advancedUsers
           : current.settings.advancedUsers,
+      pinnedTournamentSlug:
+        incoming?.pinnedTournamentSlug !== undefined
+          ? incoming.pinnedTournamentSlug
+          : current.settings.pinnedTournamentSlug,
     };
 
     const parsed = SystemSettingsSchema.safeParse(mergedRaw);

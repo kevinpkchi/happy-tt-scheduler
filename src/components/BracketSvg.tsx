@@ -78,6 +78,43 @@ function renderRichNoteSvg(
   );
 }
 
+function isDarkHexColor(hex: string): boolean {
+  const cleaned = hex.replace("#", "").trim();
+  if (cleaned.length !== 6) return false;
+  const r = parseInt(cleaned.slice(0, 2), 16);
+  const g = parseInt(cleaned.slice(2, 4), 16);
+  const b = parseInt(cleaned.slice(4, 6), 16);
+  if ([r, g, b].some(Number.isNaN)) return false;
+  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  return luminance < 0.45;
+}
+
+function fitPodiumFontSize(text: string, base: number, min: number, maxWidthPx: number): number {
+  if (!text) return base;
+  // Approximate CJK char as ~1.0em, ASCII/space as ~0.55em
+  let units = 0;
+  for (const ch of text) {
+    units += /[\u0000-\u007f]/.test(ch) ? 0.56 : 1.02;
+  }
+  if (units <= 0) return base;
+  const computed = maxWidthPx / units;
+  return Math.max(min, Math.min(base, Math.floor(computed)));
+}
+
+function splitDoublesLabel(text: string): string[] {
+  const trimmed = text.trim();
+  if (!trimmed) return ["待決出"];
+  if (trimmed.includes(" / ")) {
+    const parts = trimmed.split(" / ").map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) return [parts[0], parts.slice(1).join(" / ")];
+  }
+  if (trimmed.includes("/")) {
+    const parts = trimmed.split("/").map((p) => p.trim()).filter(Boolean);
+    if (parts.length >= 2) return [parts[0], parts.slice(1).join("/")];
+  }
+  return [trimmed];
+}
+
 export function BracketSvg({
   svgRef,
   title,
@@ -133,11 +170,16 @@ export function BracketSvg({
     const width = Math.max(1120, padX * 2 + (bracket.size - 1) * slotSpacing + 120);
     const leftOrigin = (width - (bracket.size - 1) * slotSpacing) / 2;
 
-    const headerHeight = effectiveSubtitle ? 132 : 108;
+    const headerHeight = effectiveSubtitle ? 112 : 88;
     const roundStepY =
-      bracket.size <= 8 ? 116 : bracket.size <= 16 ? 100 : 88;
-    const finalBarY = headerHeight + 40;
-    const rankBoxSpace = display.showRankingsBox ? 90 : 24;
+      bracket.size <= 8 ? 106 : bracket.size <= 16 ? 98 : 88;
+    const finalBarY = headerHeight + 30;
+
+    const hasFifthRow = rankings.fifthPlace.length > 0;
+    const rankCardHeight = hasFifthRow ? 264 : 226;
+    const rankBoxSpace = display.showRankingsBox
+      ? Math.max(150, rankCardHeight - roundStepY + 66)
+      : 24;
 
     const yLevels: number[] = [];
     for (let r = 0; r < totalRounds; r++) {
@@ -149,11 +191,11 @@ export function BracketSvg({
       }
     }
 
-    const leafAnchorY = yLevels[0] + 92;
+    const leafAnchorY = yLevels[0] + 88;
     const cardHeight = mode === "doubles" ? 84 : 68;
     const thirdPlaceExtra =
-      bracket.hasThirdPlacePlayoff && bracket.thirdPlaceMatch ? 72 : 0;
-    const height = leafAnchorY + cardHeight + 68 + thirdPlaceExtra;
+      bracket.hasThirdPlacePlayoff && bracket.thirdPlaceMatch ? 64 : 0;
+    const height = leafAnchorY + cardHeight + 38 + thirdPlaceExtra;
 
     const nodeX = (round: number, pos: number): number => {
       if (round === -1) {
@@ -183,15 +225,33 @@ export function BracketSvg({
     const finalMatch = findMatch(totalRounds - 1, 0);
     const finalLeftX = nodeX(totalRounds - 2, 0);
     const finalRightX = nodeX(totalRounds - 2, 1);
-    const rankCardWidth = Math.min(470, Math.max(330, finalRightX - finalLeftX - 44));
+    const rankCardWidth = Math.min(548, Math.max(400, finalRightX - finalLeftX - 32));
     const rankCardX = width / 2 - rankCardWidth / 2;
-    const rankCardY = finalBarY + 20;
-    const rankCardHeight =
-      rankings.fifthPlace.length > 0
-        ? bracket.hasThirdPlacePlayoff
-          ? 162
-          : 154
-        : 130;
+    const rankCardY = finalBarY + 22;
+
+    // Olympic 3-step Podium geometry (Option B)
+    const isDarkCanvas = isDarkHexColor(theme.bgStart);
+    const podiumPad = 14;
+    const podiumInnerW = rankCardWidth - podiumPad * 2;
+    const podiumGap = 10;
+    const podiumCenterW = Math.round(podiumInnerW * 0.375);
+    const podiumSideW = Math.floor((podiumInnerW - podiumCenterW - podiumGap * 2) / 2);
+    const podiumLeftX = rankCardX + podiumPad;
+    const podiumCenterX = podiumLeftX + podiumSideW + podiumGap;
+    const podiumRightX = podiumCenterX + podiumCenterW + podiumGap;
+    const podiumBaseY = rankCardY + 212;
+    const champTopY = rankCardY + 14;
+    const runnerTopY = rankCardY + 58;
+    const thirdTopY = rankCardY + 76;
+    const goldFillBg = isDarkCanvas ? "#2a1b04" : "#fffbeb";
+    const silverFillBg = isDarkCanvas ? "#0f243d" : "#f1f5f9";
+    const bronzeFillBg = isDarkCanvas ? "#082830" : "#ecfdf5";
+    const fifthFillBg = isDarkCanvas ? "#0b1e35" : "#f8fafc";
+    const champNameLines = splitDoublesLabel(rankings.champion ?? "待決出");
+    const runnerNameLines = splitDoublesLabel(rankings.runnerUp ?? "待決出");
+    const thirdDisplayList =
+      rankings.thirdPlace.length > 0 ? rankings.thirdPlace : ["待決出"];
+    const fifthText = rankings.fifthPlace.join("  ・  ");
 
     return (
       <svg
@@ -245,42 +305,28 @@ export function BracketSvg({
           />
         )}
 
-        {/* Monospace Championship Kicker */}
+        {/* Main Championship Title (clean header without English kicker) */}
         <text
           x={width / 2}
-          y={44}
-          textAnchor="middle"
-          fill={isAthletic ? theme.lineWinner : theme.badgeText}
-          fontFamily={MONO_STACK}
-          fontSize={11}
-          fontWeight={700}
-          letterSpacing="2"
-        >
-          CHAMPIONSHIP KNOCKOUT BRACKET ・ {mode === "doubles" ? "雙打決賽" : "單打決賽"}
-        </text>
-
-        {/* Main Championship Title */}
-        <text
-          x={width / 2}
-          y={82}
+          y={66}
           textAnchor="middle"
           fill={theme.titleColor}
           fontFamily={TITLE_FONT}
-          fontSize={isAthletic ? 36 : 34}
+          fontSize={isAthletic ? 38 : 35}
           fontWeight={isAthletic ? 900 : 700}
-          letterSpacing={isAthletic ? "1" : "1.5"}
+          letterSpacing={isAthletic ? "1.2" : "1.5"}
         >
           {title}
         </text>
         {effectiveSubtitle && (
           <text
             x={width / 2}
-            y={108}
+            y={94}
             textAnchor="middle"
             fill={theme.subtitleColor}
             fontFamily={SANS_STACK}
-            fontSize={13.5}
-            fontWeight={500}
+            fontSize={14}
+            fontWeight={600}
           >
             {effectiveSubtitle}
           </text>
@@ -290,7 +336,7 @@ export function BracketSvg({
           <g>
             <rect
               x={width / 2 - 84}
-              y={effectiveSubtitle ? 116 : 92}
+              y={effectiveSubtitle ? 102 : 76}
               width={168}
               height={22}
               rx={4}
@@ -300,7 +346,7 @@ export function BracketSvg({
             />
             <text
               x={width / 2}
-              y={(effectiveSubtitle ? 116 : 92) + 15}
+              y={(effectiveSubtitle ? 102 : 76) + 15}
               textAnchor="middle"
               fill={theme.badgeText}
               fontSize={11.5}
@@ -462,185 +508,287 @@ export function BracketSvg({
           })}
         </g>
 
-        {/* ================= EMBEDDED EDITORIAL RANKINGS CARD ================= */}
+        {/* ================= EMBEDDED OLYMPIC 3-STEP PODIUM HONOR BOARD ================= */}
         {display.showRankingsBox && (
-          <g>
+          <g data-testid="bracket-podium-honor-board">
             <rect
               x={rankCardX}
               y={rankCardY}
               width={rankCardWidth}
               height={rankCardHeight}
-              rx={6}
+              rx={12}
               fill={theme.rankCardBg}
               stroke={theme.rankCardBorder}
-              strokeWidth={1.3}
+              strokeWidth={1.8}
             />
-            {/* Crisp Pine/Header Bar */}
-            <path
-              d={`M ${rankCardX + 6} ${rankCardY} L ${
-                rankCardX + rankCardWidth - 6
-              } ${rankCardY} Q ${rankCardX + rankCardWidth} ${rankCardY} ${
-                rankCardX + rankCardWidth
-              } ${rankCardY + 6} L ${rankCardX + rankCardWidth} ${
-                rankCardY + 32
-              } L ${rankCardX} ${rankCardY + 32} L ${rankCardX} ${
-                rankCardY + 6
-              } Q ${rankCardX} ${rankCardY} ${rankCardX + 6} ${rankCardY} Z`}
-              fill={theme.rankHeaderBg}
+
+            {/* 2ND PLACE PODIUM (Left, Medium Height) */}
+            <rect
+              x={podiumLeftX}
+              y={runnerTopY}
+              width={podiumSideW}
+              height={podiumBaseY - runnerTopY}
+              rx={8}
+              fill={silverFillBg}
+              stroke={theme.silverColor}
+              strokeWidth={1.6}
+            />
+            <rect
+              x={podiumLeftX}
+              y={runnerTopY}
+              width={podiumSideW}
+              height={28}
+              rx={7}
+              fill={theme.silverColor}
             />
             <text
-              x={rankCardX + rankCardWidth / 2}
-              y={rankCardY + 21}
+              x={podiumLeftX + podiumSideW / 2}
+              y={runnerTopY + 19}
               textAnchor="middle"
-              fill={theme.rankHeaderText}
+              fill={isDarkCanvas ? "#0f172a" : "#ffffff"}
               fontFamily={TITLE_FONT}
-              fontSize={13}
-              fontWeight={isAthletic ? 800 : 700}
-              letterSpacing="2"
+              fontSize={13.5}
+              fontWeight={900}
             >
-              {isAthletic ? "★ CHAMPIONSHIP PODIUM ・ 榮譽榜" : "榮譽成績總覽"}
+              亞軍 ・ 2ND
             </text>
+            {runnerNameLines.length === 1 ? (
+              <text
+                x={podiumLeftX + podiumSideW / 2}
+                y={runnerTopY + 92}
+                textAnchor="middle"
+                fill={theme.rankValueColor}
+                fontFamily={TITLE_FONT}
+                fontSize={fitPodiumFontSize(runnerNameLines[0], 28, 15, podiumSideW - 18)}
+                fontWeight={900}
+              >
+                {runnerNameLines[0]}
+              </text>
+            ) : (
+              <>
+                <text
+                  x={podiumLeftX + podiumSideW / 2}
+                  y={runnerTopY + 76}
+                  textAnchor="middle"
+                  fill={theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(runnerNameLines[0], 20, 13, podiumSideW - 16)}
+                  fontWeight={800}
+                >
+                  {runnerNameLines[0]}
+                </text>
+                <text
+                  x={podiumLeftX + podiumSideW / 2}
+                  y={runnerTopY + 104}
+                  textAnchor="middle"
+                  fill={theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(runnerNameLines[1], 20, 13, podiumSideW - 16)}
+                  fontWeight={800}
+                >
+                  {runnerNameLines[1]}
+                </text>
+              </>
+            )}
 
-            {/* Champion */}
+            {/* 1ST PLACE CHAMPION PODIUM (Center, Tallest & Largest!) */}
             <rect
-              x={rankCardX + 20}
-              y={rankCardY + 42}
-              width={44}
-              height={20}
-              rx={3}
+              x={podiumCenterX}
+              y={champTopY}
+              width={podiumCenterW}
+              height={podiumBaseY - champTopY}
+              rx={10}
+              fill={goldFillBg}
+              stroke={theme.goldColor}
+              strokeWidth={2.6}
+            />
+            <rect
+              x={podiumCenterX}
+              y={champTopY}
+              width={podiumCenterW}
+              height={34}
+              rx={8}
               fill={theme.goldColor}
             />
             <text
-              x={rankCardX + 42}
-              y={rankCardY + 56}
+              x={podiumCenterX + podiumCenterW / 2}
+              y={champTopY + 23}
               textAnchor="middle"
-              fill={isAthletic ? "#1a1100" : "#ffffff"}
-              fontSize={11.5}
-              fontWeight={800}
-            >
-              冠軍
-            </text>
-            <text
-              x={rankCardX + 76}
-              y={rankCardY + 57}
-              fill={theme.rankValueColor}
+              fill={isDarkCanvas ? "#1a1100" : "#ffffff"}
               fontFamily={TITLE_FONT}
-              fontSize={17.5}
-              fontWeight={isAthletic ? 900 : 700}
+              fontSize={16}
+              fontWeight={900}
+              letterSpacing="2"
             >
-              {rankings.champion ?? "待決出"}
+              ★ 冠軍 ★
+            </text>
+            {champNameLines.length === 1 ? (
+              <text
+                x={podiumCenterX + podiumCenterW / 2}
+                y={champTopY + 106}
+                textAnchor="middle"
+                fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                fontFamily={TITLE_FONT}
+                fontSize={fitPodiumFontSize(champNameLines[0], 40, 18, podiumCenterW - 20)}
+                fontWeight={900}
+                letterSpacing="1.5"
+              >
+                {champNameLines[0]}
+              </text>
+            ) : (
+              <>
+                <text
+                  x={podiumCenterX + podiumCenterW / 2}
+                  y={champTopY + 86}
+                  textAnchor="middle"
+                  fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(champNameLines[0], 26, 15, podiumCenterW - 18)}
+                  fontWeight={900}
+                >
+                  {champNameLines[0]}
+                </text>
+                <text
+                  x={podiumCenterX + podiumCenterW / 2}
+                  y={champTopY + 120}
+                  textAnchor="middle"
+                  fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(champNameLines[1], 26, 15, podiumCenterW - 18)}
+                  fontWeight={900}
+                >
+                  {champNameLines[1]}
+                </text>
+              </>
+            )}
+            <text
+              x={podiumCenterX + podiumCenterW / 2}
+              y={podiumBaseY - 22}
+              textAnchor="middle"
+              fill={theme.goldColor}
+              fontFamily={MONO_STACK}
+              fontSize={12.5}
+              fontWeight={800}
+              letterSpacing="2"
+            >
+              CHAMPION
             </text>
 
-            {/* Runner-up */}
+            {/* 3RD PLACE PODIUM (Right) */}
             <rect
-              x={rankCardX + 20}
-              y={rankCardY + 70}
-              width={44}
-              height={19}
-              rx={3}
-              fill={theme.badgeBg}
-              stroke={theme.badgeBorder}
-              strokeWidth={0.8}
+              x={podiumRightX}
+              y={thirdTopY}
+              width={podiumSideW}
+              height={podiumBaseY - thirdTopY}
+              rx={8}
+              fill={bronzeFillBg}
+              stroke={theme.bronzeColor}
+              strokeWidth={1.6}
             />
-            <text
-              x={rankCardX + 42}
-              y={rankCardY + 83.5}
-              textAnchor="middle"
-              fill={theme.badgeText}
-              fontSize={11}
-              fontWeight={700}
-            >
-              亞軍
-            </text>
-            <text
-              x={rankCardX + 76}
-              y={rankCardY + 84}
-              fill={theme.rankValueColor}
-              fontSize={14.5}
-              fontWeight={700}
-            >
-              {rankings.runnerUp ?? "待決出"}
-            </text>
-
-            {/* Third place */}
             <rect
-              x={rankCardX + 20}
-              y={rankCardY + 96}
-              width={44}
-              height={19}
-              rx={3}
-              fill={theme.slotBg}
-              stroke={theme.rankCardBorder}
-              strokeWidth={0.9}
-            />
-            <text
-              x={rankCardX + 42}
-              y={rankCardY + 109.5}
-              textAnchor="middle"
+              x={podiumRightX}
+              y={thirdTopY}
+              width={podiumSideW}
+              height={28}
+              rx={7}
               fill={theme.bronzeColor}
-              fontSize={11}
-              fontWeight={700}
-            >
-              季軍
-            </text>
+            />
             <text
-              x={rankCardX + 76}
-              y={rankCardY + 110}
-              fill={theme.rankValueColor}
+              x={podiumRightX + podiumSideW / 2}
+              y={thirdTopY + 19}
+              textAnchor="middle"
+              fill={isDarkCanvas ? "#042f2e" : "#ffffff"}
+              fontFamily={TITLE_FONT}
               fontSize={13.5}
-              fontWeight={600}
+              fontWeight={900}
             >
-              {rankings.thirdPlace.length > 0
-                ? rankings.thirdPlace.join(" ／ ")
-                : "待決出"}
+              季軍 ・ 3RD
             </text>
-
-            {bracket.hasThirdPlacePlayoff ? (
+            {thirdDisplayList.length === 1 ? (
               <>
                 <text
-                  x={rankCardX + 42}
-                  y={rankCardY + 134}
+                  x={podiumRightX + podiumSideW / 2}
+                  y={thirdTopY + (bracket.hasThirdPlacePlayoff ? 66 : 78)}
                   textAnchor="middle"
-                  fill={theme.rankLabelColor}
-                  fontSize={11.5}
-                  fontWeight={600}
-                >
-                  殿軍
-                </text>
-                <text
-                  x={rankCardX + 76}
-                  y={rankCardY + 134}
                   fill={theme.rankValueColor}
-                  fontSize={13}
-                  fontWeight={600}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(thirdDisplayList[0], 24, 14, podiumSideW - 16)}
+                  fontWeight={800}
                 >
-                  {rankings.fourthPlace ?? "待決出"}
+                  {thirdDisplayList[0]}
                 </text>
+                {bracket.hasThirdPlacePlayoff && (
+                  <text
+                    x={podiumRightX + podiumSideW / 2}
+                    y={thirdTopY + 104}
+                    textAnchor="middle"
+                    fill={theme.rankLabelColor}
+                    fontSize={fitPodiumFontSize(`殿軍：${rankings.fourthPlace ?? "待定"}`, 13.5, 11, podiumSideW - 14)}
+                    fontWeight={700}
+                  >
+                    殿軍：{rankings.fourthPlace ?? "待定"}
+                  </text>
+                )}
               </>
-            ) : null}
-
-            {rankings.fifthPlace.length > 0 && (
+            ) : (
               <>
                 <text
-                  x={rankCardX + 42}
-                  y={rankCardY + (bracket.hasThirdPlacePlayoff ? 153 : 137)}
+                  x={podiumRightX + podiumSideW / 2}
+                  y={thirdTopY + 66}
                   textAnchor="middle"
-                  fill={theme.rankLabelColor}
-                  fontSize={11.5}
-                  fontWeight={600}
+                  fill={theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(thirdDisplayList[0], 22, 13, podiumSideW - 16)}
+                  fontWeight={800}
                 >
-                  第五
+                  {thirdDisplayList[0]}
                 </text>
                 <text
-                  x={rankCardX + 76}
-                  y={rankCardY + (bracket.hasThirdPlacePlayoff ? 153 : 137)}
-                  fill={theme.rankLabelColor}
-                  fontSize={12.5}
-                  fontWeight={500}
+                  x={podiumRightX + podiumSideW / 2}
+                  y={thirdTopY + 102}
+                  textAnchor="middle"
+                  fill={theme.rankValueColor}
+                  fontFamily={TITLE_FONT}
+                  fontSize={fitPodiumFontSize(thirdDisplayList[1], 22, 13, podiumSideW - 16)}
+                  fontWeight={800}
                 >
-                  {rankings.fifthPlace.join(" ／ ")}
+                  {thirdDisplayList[1]}
                 </text>
               </>
+            )}
+
+            {/* 5TH PLACE FOOTER STRIP */}
+            {hasFifthRow && (
+              <g>
+                <rect
+                  x={podiumLeftX}
+                  y={podiumBaseY + 10}
+                  width={podiumInnerW}
+                  height={32}
+                  rx={6}
+                  fill={fifthFillBg}
+                  stroke={theme.rankCardBorder}
+                  strokeWidth={1}
+                />
+                <text
+                  x={podiumLeftX + 14}
+                  y={podiumBaseY + 31}
+                  fill={theme.rankLabelColor}
+                  fontSize={13.5}
+                  fontWeight={800}
+                >
+                  第五名
+                </text>
+                <text
+                  x={podiumLeftX + 74}
+                  y={podiumBaseY + 31}
+                  fill={theme.rankValueColor}
+                  fontSize={fitPodiumFontSize(fifthText, 15.5, 11.5, podiumInnerW - 86)}
+                  fontWeight={700}
+                >
+                  {fifthText}
+                </text>
+              </g>
             )}
           </g>
         )}
@@ -899,28 +1047,6 @@ export function BracketSvg({
           </g>
         )}
 
-        {/* Editorial Bottom Divider + Watermark */}
-        <line
-          x1={44}
-          y1={height - 40}
-          x2={width - 44}
-          y2={height - 40}
-          stroke={theme.slotBorder}
-          strokeWidth={1}
-        />
-        {display.watermark && (
-          <text
-            x={width - 44}
-            y={height - 18}
-            textAnchor="end"
-            fill={theme.watermarkColor}
-            fontFamily={MONO_STACK}
-            fontSize={12.5}
-            fontWeight={600}
-          >
-            {display.watermark}
-          </text>
-        )}
       </svg>
     );
   }
@@ -931,7 +1057,7 @@ export function BracketSvg({
   const colWidth = 220;
   const colGap = 56;
   const padX = 48;
-  const topHeaderH = display.showRankingsBox ? 168 : 112;
+  const topHeaderH = display.showRankingsBox ? 196 : 108;
   const matchBoxH = mode === "doubles" ? 76 : 62;
   const baseRowPitch = matchBoxH + 34;
 
@@ -940,7 +1066,7 @@ export function BracketSvg({
     980,
     padX * 2 + totalRounds * colWidth + (totalRounds - 1) * colGap
   );
-  const height = topHeaderH + r0Count * baseRowPitch + 76;
+  const height = topHeaderH + r0Count * baseRowPitch + 42;
 
   const roundX = (r: number) => padX + r * (colWidth + colGap);
   const matchCenterY = (r: number, pos: number): number => {
@@ -1008,34 +1134,117 @@ export function BracketSvg({
         </text>
       )}
 
-      {display.showRankingsBox && (
-        <g>
-          <rect
-            x={padX}
-            y={94}
-            width={width - padX * 2}
-            height={42}
-            rx={5}
-            fill={theme.rankCardBg}
-            stroke={theme.rankCardBorder}
-            strokeWidth={1.2}
-          />
-          <text x={padX + 18} y={120} fill={theme.goldColor} fontSize={14} fontWeight={700}>
-            冠軍：{rankings.champion ?? "待定"}
-          </text>
-          <text x={padX + 220} y={120} fill={theme.badgeText} fontSize={13.5} fontWeight={700}>
-            亞軍：{rankings.runnerUp ?? "待定"}
-          </text>
-          <text x={padX + 410} y={120} fill={theme.bronzeColor} fontSize={13.5} fontWeight={700}>
-            季軍：{rankings.thirdPlace.length > 0 ? rankings.thirdPlace.join(" ／ ") : "待定"}
-          </text>
-          {rankings.fifthPlace.length > 0 && (
-            <text x={padX + 660} y={120} fill={theme.rankLabelColor} fontSize={12.5} fontWeight={500}>
-              第五：{rankings.fifthPlace.join(" ／ ")}
+      {display.showRankingsBox && (() => {
+        const isDarkH = isDarkHexColor(theme.bgStart);
+        const barW = width - padX * 2;
+        const champW = Math.round(barW * 0.34);
+        const runnerW = Math.round(barW * 0.24);
+        const thirdW = barW - champW - runnerW - 20;
+        const barY = 92;
+        return (
+          <g data-testid="bracket-podium-honor-board">
+            {/* Champion Largest Hero Block */}
+            <rect
+              x={padX}
+              y={barY}
+              width={champW}
+              height={66}
+              rx={8}
+              fill={isDarkH ? "#2a1b04" : "#fffbeb"}
+              stroke={theme.goldColor}
+              strokeWidth={2}
+            />
+            <rect x={padX + 12} y={barY + 10} width={56} height={20} rx={4} fill={theme.goldColor} />
+            <text
+              x={padX + 40}
+              y={barY + 24}
+              textAnchor="middle"
+              fill={isDarkH ? "#1a1100" : "#ffffff"}
+              fontSize={12}
+              fontWeight={900}
+            >
+              ★ 冠軍
             </text>
-          )}
-        </g>
-      )}
+            <text
+              x={padX + 80}
+              y={barY + 46}
+              fill={isDarkH ? "#fef3c7" : theme.rankValueColor}
+              fontFamily={TITLE_FONT}
+              fontSize={fitPodiumFontSize(rankings.champion ?? "待定", 28, 16, champW - 92)}
+              fontWeight={900}
+            >
+              {rankings.champion ?? "待定"}
+            </text>
+
+            {/* Runner-up */}
+            <rect
+              x={padX + champW + 10}
+              y={barY + 6}
+              width={runnerW}
+              height={60}
+              rx={8}
+              fill={isDarkH ? "#0f243d" : "#f1f5f9"}
+              stroke={theme.silverColor}
+              strokeWidth={1.4}
+            />
+            <text
+              x={padX + champW + 22}
+              y={barY + 26}
+              fill={theme.silverColor}
+              fontSize={12}
+              fontWeight={800}
+            >
+              亞軍 ・ 2ND
+            </text>
+            <text
+              x={padX + champW + 22}
+              y={barY + 54}
+              fill={theme.rankValueColor}
+              fontFamily={TITLE_FONT}
+              fontSize={fitPodiumFontSize(rankings.runnerUp ?? "待定", 22, 14, runnerW - 24)}
+              fontWeight={800}
+            >
+              {rankings.runnerUp ?? "待定"}
+            </text>
+
+            {/* 3rd + 5th */}
+            <rect
+              x={padX + champW + runnerW + 20}
+              y={barY + 6}
+              width={thirdW}
+              height={60}
+              rx={8}
+              fill={isDarkH ? "#082830" : "#ecfdf5"}
+              stroke={theme.bronzeColor}
+              strokeWidth={1.4}
+            />
+            <text
+              x={padX + champW + runnerW + 32}
+              y={barY + 26}
+              fill={theme.bronzeColor}
+              fontSize={12}
+              fontWeight={800}
+            >
+              季軍 ・ 3RD
+            </text>
+            <text
+              x={padX + champW + runnerW + 32}
+              y={barY + 52}
+              fill={theme.rankValueColor}
+              fontFamily={TITLE_FONT}
+              fontSize={fitPodiumFontSize(
+                rankings.thirdPlace.length > 0 ? rankings.thirdPlace.join(" ／ ") : "待定",
+                19,
+                13,
+                thirdW - 24
+              )}
+              fontWeight={800}
+            >
+              {rankings.thirdPlace.length > 0 ? rankings.thirdPlace.join(" ／ ") : "待定"}
+            </text>
+          </g>
+        );
+      })()}
 
       {Array.from({ length: totalRounds }, (_, r) => (
         <text
@@ -1222,19 +1431,6 @@ export function BracketSvg({
         );
       })}
 
-      {display.watermark && (
-        <text
-          x={width - 24}
-          y={height - 18}
-          textAnchor="end"
-          fill={theme.watermarkColor}
-          fontFamily={MONO_STACK}
-          fontSize={12.5}
-          fontWeight={600}
-        >
-          {display.watermark}
-        </text>
-      )}
     </svg>
   );
 }

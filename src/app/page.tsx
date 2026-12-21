@@ -6,7 +6,12 @@ import { AppFooter } from "@/components/AppFooter";
 import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
 import { PwaInstallButton } from "@/components/PwaManager";
 import { HomePortal, HomeTournamentSummary } from "@/components/HomePortal";
-import { dbGetSystemSettings, dbListTournaments } from "@/lib/db";
+import { PinnedTournamentCard } from "@/components/PinnedTournamentCard";
+import {
+  dbGetSystemSettings,
+  dbGetTournament,
+  dbListTournaments,
+} from "@/lib/db";
 import { getAuthContext, OWNER_ADMIN_EMAIL } from "@/lib/auth";
 import { getTournamentCompletionStatus } from "@/lib/tournament-engine";
 import { resolveTickerMessages } from "@/types/tournament";
@@ -25,7 +30,17 @@ export default async function HomePage({
   ]);
   const tickerMessages = resolveTickerMessages(sysSettings);
 
-  // Only load tournament list after user signs in via Google SSO
+  // Load pinned public tournament (visible to ALL visitors on homepage without login!)
+  const pinnedRecord = sysSettings.pinnedTournamentSlug
+    ? await dbGetTournament(sysSettings.pinnedTournamentSlug)
+    : null;
+  const activePinned =
+    pinnedRecord && !pinnedRecord.data.archived ? pinnedRecord : null;
+  const pinnedStatus = activePinned
+    ? getTournamentCompletionStatus(activePinned.data)
+    : null;
+
+  // Only load full tournament management list after user signs in via Google SSO
   let tournaments: HomeTournamentSummary[] = [];
   if (auth.user) {
     const all = await dbListTournaments();
@@ -42,6 +57,7 @@ export default async function HomePage({
         bracketSize: t.data.brackets.main.size,
         isCompleted: status.completed,
         champion: status.champion,
+        archived: Boolean(t.data.archived),
         createdAt: t.createdAt,
         updatedAt: t.updatedAt,
       };
@@ -131,9 +147,17 @@ export default async function HomePage({
             </div>
           </div>
 
-          {/* Live-Broadcast Bottom-Up Bracket Preview Card (controlled by /admin feature flag) */}
-          {sysSettings.showHomeLivePreview && (
-            <article className="rounded-xl border border-outline-variant bg-surface-container-low p-3.5 sm:p-5 paper-shadow flex flex-col gap-3 relative overflow-hidden">
+          {/* Pinned Public Tournament Showcase OR Default Live-Broadcast Preview Card */}
+          {activePinned && pinnedStatus ? (
+            <PinnedTournamentCard
+              slug={activePinned.slug}
+              data={activePinned.data}
+              isCompleted={pinnedStatus.completed}
+              champion={pinnedStatus.champion}
+            />
+          ) : (
+            sysSettings.showHomeLivePreview && (
+              <article className="rounded-xl border border-outline-variant bg-surface-container-low p-3.5 sm:p-5 paper-shadow flex flex-col gap-3 relative overflow-hidden">
               <div className="absolute top-0 inset-x-0 h-[3px] bg-primary" />
               <div className="absolute top-0 left-0 w-36 h-[3px] bg-secondary" />
 
@@ -281,6 +305,7 @@ export default async function HomePage({
                 </div>
               </div>
             </article>
+            )
           )}
         </section>
 
@@ -301,6 +326,7 @@ export default async function HomePage({
             ownerEmail={OWNER_ADMIN_EMAIL}
             enablePublicCreation={sysSettings.enablePublicCreation}
             tournaments={tournaments}
+            initialPinnedSlug={activePinned?.slug ?? null}
             authError={query.authError ?? null}
           />
         </aside>

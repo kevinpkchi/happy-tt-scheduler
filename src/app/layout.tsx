@@ -9,6 +9,7 @@ import "./globals.css";
 import { AppearanceProvider } from "@/components/AppearanceProvider";
 import { PwaProvider } from "@/components/PwaManager";
 import { ImageShareModal } from "@/components/ImageShareModal";
+import { SiteTrafficTracker } from "@/components/SiteTrafficTracker";
 
 const notoSansTC = Noto_Sans_TC({
   variable: "--font-noto-sans-tc",
@@ -142,6 +143,7 @@ export default function RootLayout({
           <PwaProvider>
             {children}
             <ImageShareModal />
+            <SiteTrafficTracker />
           </PwaProvider>
         </AppearanceProvider>
       </body>

@@ -9,7 +9,9 @@ import {
 } from "@/lib/auth";
 import {
   dbDeleteTournament,
+  dbGetSystemConfig,
   dbGetTournament,
+  dbSaveSystemConfig,
   dbUpdateTournament,
   dbUpdateTournamentPassword,
 } from "@/lib/db";
@@ -28,6 +30,14 @@ export async function DELETE(
     const deleted = await dbDeleteTournament(slug);
     if (!deleted) {
       return NextResponse.json({ error: "找不到此賽事" }, { status: 404 });
+    }
+
+    // Clear pinnedTournamentSlug if the deleted tournament was pinned on homepage
+    const cfg = await dbGetSystemConfig();
+    if (cfg.settings.pinnedTournamentSlug === slug) {
+      await dbSaveSystemConfig({
+        settings: { ...cfg.settings, pinnedTournamentSlug: null },
+      });
     }
 
     return NextResponse.json({ ok: true, slug });

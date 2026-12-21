@@ -5,6 +5,8 @@ import fs from "node:fs";
 import path from "node:path";
 import {
   DEFAULT_SYSTEM_SETTINGS,
+  SiteAnalyticsRecord,
+  SiteAnalyticsSummary,
   SystemSettings,
   SystemSettingsSchema,
   TournamentData,
@@ -37,6 +39,7 @@ interface LocalStoreFile {
   tournaments: Record<string, StoredTournament>;
   authAttempts: Record<string, AuthAttemptRecord>;
   systemConfig?: StoredSystemConfig;
+  analytics?: SiteAnalyticsRecord;
 }
 
 function getLocalStorePath(): string {
@@ -107,6 +110,13 @@ async function ensurePostgresSchema(): Promise<void> {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
         )
       `;
+      await sql`
+        CREATE TABLE IF NOT EXISTS site_analytics (
+          id TEXT PRIMARY KEY,
+          data JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+        )
+      `;
     })().catch((err) => {
       _schemaReadyPromise = null;
       throw err;
@@ -129,6 +139,8 @@ function authAttemptBlobPath(attemptKey: string): string {
 }
 
 const SYSTEM_CONFIG_BLOB_PATH = "system/config.json";
+const SITE_ANALYTICS_BLOB_PATH = "system/analytics.json";
+const ONLINE_WINDOW_MS = 5 * 60 * 1000; // 5 minutes active window
 
 async function blobReadJson<T>(pathname: string): Promise<T | null> {
   try {
@@ -187,6 +199,7 @@ function readLocalStore(): LocalStoreFile {
       tournaments: parsed.tournaments ?? {},
       authAttempts: parsed.authAttempts ?? {},
       systemConfig: parsed.systemConfig,
+      analytics: parsed.analytics,
     };
   } catch {
     return { tournaments: {}, authAttempts: {} };
@@ -662,4 +675,166 @@ export async function dbClearAuthAttempt(attemptKey: string): Promise<void> {
     delete store.authAttempts[attemptKey];
     writeLocalStore(store);
   }
+}
+
+// ============================================================================
+// Site Traffic Analytics (Total Visits, Daily Visits [Asia/Taipei], Online Users)
+// ============================================================================
+export function getTaipeiDateKey(date: Date = new Date()): string {
+  try {
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Taipei",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+    }).formatToParts(date);
+    const y = parts.find((p) => p.type === "year")?.value ?? "2026";
+    const m = parts.find((p) => p.type === "month")?.value ?? "01";
+    const d = parts.find((p) => p.type === "day")?.value ?? "01";
+    return `${y}-${m}-${d}`;
+  } catch {
+    const utc8 = new Date(date.getTime() + 8 * 60 * 60 * 1000);
+    return utc8.toISOString().slice(0, 10);
+  }
+}
+
+function emptyAnalyticsRecord(): SiteAnalyticsRecord {
+  return {
+    totalVisits: 0,
+    dailyVisits: {},
+    activeSessions: {},
+    updatedAt: new Date(0).toISOString(),
+  };
+}
+
+function normalizeAnalyticsRecord(raw: unknown): SiteAnalyticsRecord {
+  if (!raw || typeof raw !== "object") return emptyAnalyticsRecord();
+  const obj = raw as Partial<SiteAnalyticsRecord>;
+  return {
+    totalVisits: typeof obj.totalVisits === "number" && Number.isFinite(obj.totalVisits) ? Math.max(0, Math.floor(obj.totalVisits)) : 0,
+    dailyVisits: obj.dailyVisits && typeof obj.dailyVisits === "object" ? { ...obj.dailyVisits } : {},
+    activeSessions: obj.activeSessions && typeof obj.activeSessions === "object" ? { ...obj.activeSessions } : {},
+    updatedAt: typeof obj.updatedAt === "string" ? obj.updatedAt : new Date().toISOString(),
+  };
+}
+
+export function summarizeSiteAnalytics(
+  record: SiteAnalyticsRecord,
+  nowMs: number = Date.now()
+): SiteAnalyticsSummary {
+  const todayDate = getTaipeiDateKey(new Date(nowMs));
+  const cutoff = nowMs - ONLINE_WINDOW_MS;
+  let onlineUsers = 0;
+  for (const lastSeen of Object.values(record.activeSessions)) {
+    if (typeof lastSeen === "number" && lastSeen >= cutoff) {
+      onlineUsers++;
+    }
+  }
+  return {
+    totalVisits: record.totalVisits,
+    todayVisits: record.dailyVisits[todayDate] ?? 0,
+    onlineUsers,
+    todayDate,
+    updatedAt: record.updatedAt,
+  };
+}
+
+async function dbReadRawAnalytics(): Promise<SiteAnalyticsRecord> {
+  try {
+    if (isPostgresConfigured()) {
+      await ensurePostgresSchema();
+      const sql = getSql();
+      const rows = await sql`
+        SELECT data FROM site_analytics WHERE id = 'global' LIMIT 1
+      `;
+      if (rows.length === 0) return emptyAnalyticsRecord();
+      const raw = typeof rows[0].data === "string" ? JSON.parse(rows[0].data) : rows[0].data;
+      return normalizeAnalyticsRecord(raw);
+    }
+
+    if (isBlobConfigured()) {
+      const raw = await blobReadJson<SiteAnalyticsRecord>(SITE_ANALYTICS_BLOB_PATH);
+      return normalizeAnalyticsRecord(raw);
+    }
+
+    const store = readLocalStore();
+    return normalizeAnalyticsRecord(store.analytics);
+  } catch (err) {
+    console.warn("[dbReadRawAnalytics] fallback:", err);
+    return emptyAnalyticsRecord();
+  }
+}
+
+async function dbWriteRawAnalytics(record: SiteAnalyticsRecord): Promise<void> {
+  if (isPostgresConfigured()) {
+    await ensurePostgresSchema();
+    const sql = getSql();
+    const jsonData = JSON.stringify(record);
+    await sql`
+      INSERT INTO site_analytics (id, data, updated_at)
+      VALUES ('global', ${jsonData}::jsonb, NOW())
+      ON CONFLICT (id) DO UPDATE SET
+        data = EXCLUDED.data,
+        updated_at = NOW()
+    `;
+    return;
+  }
+
+  if (isBlobConfigured()) {
+    await blobWriteJson(SITE_ANALYTICS_BLOB_PATH, record);
+    return;
+  }
+
+  const store = readLocalStore();
+  store.analytics = record;
+  writeLocalStore(store);
+}
+
+export async function dbGetSiteAnalytics(): Promise<SiteAnalyticsSummary> {
+  const record = await dbReadRawAnalytics();
+  return summarizeSiteAnalytics(record);
+}
+
+export async function dbRecordSitePing(
+  visitorId: string,
+  isNewVisit: boolean
+): Promise<SiteAnalyticsSummary> {
+  const nowMs = Date.now();
+  const todayDate = getTaipeiDateKey(new Date(nowMs));
+  const record = await dbReadRawAnalytics();
+
+  // Prune expired online sessions (>5 min) and keep at most 2000 active entries
+  const cutoff = nowMs - ONLINE_WINDOW_MS;
+  const prunedActive: Record<string, number> = {};
+  for (const [vid, ts] of Object.entries(record.activeSessions)) {
+    if (typeof ts === "number" && ts >= cutoff) {
+      prunedActive[vid] = ts;
+    }
+  }
+  const safeVid = visitorId.slice(0, 64);
+  const wasActive = Boolean(prunedActive[safeVid]);
+  prunedActive[safeVid] = nowMs;
+
+  // Prune dailyVisits to recent 45 days to prevent unbounded growth
+  const dayEntries = Object.entries(record.dailyVisits)
+    .filter(([k, v]) => /^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === "number")
+    .sort(([a], [b]) => a.localeCompare(b))
+    .slice(-45);
+  const nextDaily: Record<string, number> = Object.fromEntries(dayEntries);
+
+  let nextTotal = record.totalVisits;
+  if (isNewVisit || (!wasActive && nextTotal === 0)) {
+    nextTotal += 1;
+    nextDaily[todayDate] = (nextDaily[todayDate] ?? 0) + 1;
+  }
+
+  const nextRecord: SiteAnalyticsRecord = {
+    totalVisits: nextTotal,
+    dailyVisits: nextDaily,
+    activeSessions: prunedActive,
+    updatedAt: new Date(nowMs).toISOString(),
+  };
+
+  await dbWriteRawAnalytics(nextRecord);
+  return summarizeSiteAnalytics(nextRecord, nowMs);
 }

@@ -31,10 +31,14 @@ import {
   Users,
   UserPlus,
   Crown,
+  Activity,
+  BarChart3,
+  Globe,
 } from "lucide-react";
 import {
   AdvancedUserEntry,
   DEFAULT_SYSTEM_SETTINGS,
+  SiteAnalyticsSummary,
   SystemSettings,
 } from "@/types/tournament";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
@@ -86,6 +90,7 @@ export function AdminDashboard({
 
   // Sessions state
   const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
+  const [analytics, setAnalytics] = useState<SiteAnalyticsSummary | null>(null);
   const [loadingSessions, setLoadingSessions] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
   const [revealedSlugs, setRevealedSlugs] = useState<Record<string, boolean>>({});
@@ -116,10 +121,11 @@ export function AdminDashboard({
   const loadAdminData = useCallback(async () => {
     setLoadingSessions(true);
     try {
-      const [sRes, cfgRes, uRes] = await Promise.all([
+      const [sRes, cfgRes, uRes, aRes] = await Promise.all([
         fetch("/api/admin/sessions", { cache: "no-store" }),
         fetch("/api/admin/settings", { cache: "no-store" }),
         fetch("/api/admin/users", { cache: "no-store" }),
+        fetch("/api/admin/analytics", { cache: "no-store" }),
       ]);
       if (
         sRes.status === 401 ||
@@ -145,6 +151,12 @@ export function AdminDashboard({
         const uJson = await uRes.json();
         if (Array.isArray(uJson.advancedUsers)) {
           setAdvancedUsers(uJson.advancedUsers);
+        }
+      }
+      if (aRes.ok) {
+        const aJson = await aRes.json();
+        if (aJson.analytics) {
+          setAnalytics(aJson.analytics);
         }
       }
     } catch {
@@ -709,6 +721,73 @@ export function AdminDashboard({
             <span>{toast.text}</span>
           </div>
         )}
+
+        {/* Site Traffic Analytics Strip (Online / Today / Total Visits) */}
+        <div
+          data-testid="admin-traffic-stats"
+          className="grid grid-cols-1 sm:grid-cols-3 gap-3"
+        >
+          <div className="rounded-lg border border-tertiary/40 bg-surface-container-lowest p-4 paper-shadow flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-on-surface-variant flex items-center gap-1.5">
+                <span className="inline-block w-2 h-2 rounded-full bg-emerald-400 animate-pulse shrink-0" />
+                目前上線人數
+              </div>
+              <div
+                data-testid="admin-online-users"
+                className="font-mono text-2xl sm:text-3xl font-black text-tertiary mt-1 tabular-nums"
+              >
+                {analytics ? analytics.onlineUsers.toLocaleString("zh-TW") : "—"}
+              </div>
+              <div className="text-[11px] text-on-surface-variant mt-0.5">
+                近 5 分鐘內活躍訪客
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-tertiary/15 text-tertiary flex items-center justify-center shrink-0">
+              <Activity className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-secondary/40 bg-surface-container-lowest p-4 paper-shadow flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-on-surface-variant">
+                當日訪問人次
+              </div>
+              <div
+                data-testid="admin-today-visits"
+                className="font-mono text-2xl sm:text-3xl font-black text-secondary mt-1 tabular-nums"
+              >
+                {analytics ? analytics.todayVisits.toLocaleString("zh-TW") : "—"}
+              </div>
+              <div className="text-[11px] text-on-surface-variant font-mono mt-0.5 tabular-nums">
+                {analytics ? `${analytics.todayDate}（台灣時間）` : "載入中..."}
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-secondary/15 text-secondary flex items-center justify-center shrink-0">
+              <BarChart3 className="w-5 h-5" />
+            </div>
+          </div>
+
+          <div className="rounded-lg border border-primary/40 bg-surface-container-lowest p-4 paper-shadow flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <div className="text-xs font-semibold text-on-surface-variant">
+                總訪問人次
+              </div>
+              <div
+                data-testid="admin-total-visits"
+                className="font-mono text-2xl sm:text-3xl font-black text-primary mt-1 tabular-nums"
+              >
+                {analytics ? analytics.totalVisits.toLocaleString("zh-TW") : "—"}
+              </div>
+              <div className="text-[11px] text-on-surface-variant mt-0.5">
+                全站累計獨立工作階段
+              </div>
+            </div>
+            <div className="w-10 h-10 rounded-lg bg-primary/15 text-primary flex items-center justify-center shrink-0">
+              <Globe className="w-5 h-5" />
+            </div>
+          </div>
+        </div>
 
         {/* KPI Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
