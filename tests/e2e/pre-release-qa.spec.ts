@@ -513,6 +513,23 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
     await assertNoSquishedButtonsOrOverflow("Home");
 
+    // 1b. Simulate iPhone Dynamic Island (59px top safe-area inset) on initial load AND after scrolling
+    const islandCheck = await page.evaluate(() => {
+      document.documentElement.style.setProperty("--safe-top", "59px");
+      const shield = document.querySelector('[data-testid="safe-area-top-shield"]');
+      const header = document.querySelector("header");
+      const shieldH = shield ? shield.getBoundingClientRect().height : 0;
+      const headerTopBefore = header ? header.getBoundingClientRect().top : 0;
+      window.scrollTo(0, 350);
+      const headerTopAfter = header ? header.getBoundingClientRect().top : 0;
+      window.scrollTo(0, 0);
+      document.documentElement.style.removeProperty("--safe-top");
+      return { shieldH, headerTopBefore, headerTopAfter };
+    });
+    expect(islandCheck.shieldH).toBeGreaterThanOrEqual(58);
+    expect(islandCheck.headerTopBefore).toBeGreaterThanOrEqual(58);
+    expect(islandCheck.headerTopAfter).toBeGreaterThanOrEqual(58);
+
     // 2. Audit /guide on 375px phone
     await page.goto("/guide");
     await expect(page.getByRole("heading", { name: /全站完整功能一覽/ })).toBeVisible();

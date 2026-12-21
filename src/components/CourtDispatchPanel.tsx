@@ -263,7 +263,7 @@ export function CourtDispatchPanel({
     <div
       className={
         tvMode
-          ? "fixed inset-0 z-50 bg-surface text-on-surface overflow-y-auto p-6 space-y-5"
+          ? "fixed inset-0 z-50 bg-surface text-on-surface overflow-y-auto modal-safe-pad space-y-5"
           : "space-y-5"
       }
     >

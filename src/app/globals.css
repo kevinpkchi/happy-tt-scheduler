@@ -242,6 +242,10 @@ html[data-ui-style="washi"][data-mode="dark"] {
 html {
   overflow-x: clip;
   -webkit-tap-highlight-color: transparent;
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
 }
 
 body {
@@ -260,8 +264,32 @@ body {
   scrollbar-width: none;
 }
 
+.pt-safe {
+  padding-top: var(--safe-top);
+}
+
+.top-safe {
+  top: var(--safe-top);
+}
+
+.h-safe-top {
+  height: var(--safe-top);
+}
+
+.px-safe {
+  padding-left: var(--safe-left);
+  padding-right: var(--safe-right);
+}
+
 .pb-safe {
-  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  padding-bottom: max(1rem, var(--safe-bottom));
+}
+
+.modal-safe-pad {
+  padding-top: max(0.875rem, calc(var(--safe-top) + 0.5rem));
+  padding-bottom: max(0.875rem, calc(var(--safe-bottom) + 0.5rem));
+  padding-left: max(0.875rem, var(--safe-left));
+  padding-right: max(0.875rem, var(--safe-right));
 }
 
 .font-display {

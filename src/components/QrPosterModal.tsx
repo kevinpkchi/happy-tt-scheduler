@@ -196,8 +196,8 @@ export function QrPosterModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-3.5 sm:p-4">
-      <div className="w-full max-w-md max-h-[92dvh] overflow-y-auto rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad">
+      <div className="w-full max-w-md max-h-full overflow-y-auto rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow">
         <div className="flex items-center justify-between px-4 sm:px-5 py-3.5 sm:py-4 bg-primary text-on-primary sticky top-0 z-10">
           <div className="flex items-center gap-2.5 min-w-0">
             <QrCode className="w-5 h-5 text-on-primary-container shrink-0" />

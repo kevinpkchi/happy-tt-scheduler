@@ -202,8 +202,8 @@ export function MatchEditModal({
   );
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-      <div className="w-full max-w-xl rounded-lg bg-surface-container-lowest paper-shadow border border-outline-variant overflow-hidden max-h-[92vh] flex flex-col">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad">
+      <div className="w-full max-w-xl rounded-lg bg-surface-container-lowest paper-shadow border border-outline-variant overflow-hidden max-h-full flex flex-col">
         <div className="flex items-center justify-between px-6 py-4 bg-primary text-on-primary shrink-0">
           <div className="flex items-center gap-2.5">
             <Trophy className="w-5 h-5 text-on-primary-container" />

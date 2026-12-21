@@ -543,7 +543,7 @@ export function AdminDashboard({
   // =========================================================================
   return (
     <div className="min-h-screen flex flex-col bg-surface-container text-on-surface">
-      <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
+      <header className="sticky top-safe z-30 border-b border-outline-variant bg-surface-container-lowest">
         <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 min-h-14 py-2 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
           <div className="flex items-center gap-2.5 min-w-0">
             <Link href="/" title="返回首頁" className="shrink-0">
@@ -1492,7 +1492,7 @@ export function AdminDashboard({
 
       {/* Reset Tournament Password Modal */}
       {resetTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad">
           <form
             onSubmit={handleConfirmResetPassword}
             className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow overflow-hidden"
@@ -1536,7 +1536,7 @@ export function AdminDashboard({
 
       {/* Rename Tournament Modal */}
       {renameTarget && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad">
           <form
             onSubmit={handleConfirmRename}
             className="w-full max-w-md rounded-lg bg-surface-container-lowest border border-outline-variant paper-shadow overflow-hidden"

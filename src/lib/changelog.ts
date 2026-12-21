@@ -185,6 +185,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
     highlights: [
       "決賽賽程圖（PNG / JPG）、選手分組圖（PNG）、分組循環積分圖（PNG）與 QR Code 海報產生後，改為留在原頁面開啟「圖片預覽與分享視窗」（不再跳離至裸圖檔頁面）。",
       "手機與 PWA 裝置產生圖片後會自動呼叫系統原生分享選單（Web Share API，可直接傳送 LINE、AirDrop 或存入相簿），視窗內圖片亦支援原生長按儲存／分享，並提供一鍵複製圖片與下載圖檔按鈕。",
+      "全面適配 iPhone 動態島（Dynamic Island）與橫向／底部安全區域：加入頂端狀態列固定保護層、全站頁首安全區吸頂偏移（捲動時亦不被動態島遮蔽），以及所有全螢幕彈窗與大螢幕看板的安全區留白。",
     ],
   },
   {

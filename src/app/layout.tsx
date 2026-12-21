@@ -131,7 +131,13 @@ export default function RootLayout({
       <head>
         <script dangerouslySetInnerHTML={{ __html: INIT_APPEARANCE_SCRIPT }} />
       </head>
-      <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans transition-colors duration-150">
+      <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans transition-colors duration-150 pt-safe px-safe">
+        {/* Fixed iPhone Dynamic Island / Status Bar top safe-area shield so scrolled UI never collides with notch */}
+        <div
+          aria-hidden="true"
+          data-testid="safe-area-top-shield"
+          className="fixed top-0 inset-x-0 z-40 h-safe-top bg-[#031427] pointer-events-none"
+        />
         <AppearanceProvider>
           <PwaProvider>
             {children}

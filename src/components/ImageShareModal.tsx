@@ -84,7 +84,7 @@ export function ImageShareModal() {
 
   return (
     <div
-      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm p-3 sm:p-5"
+      className="fixed inset-0 z-[70] flex items-center justify-center bg-black/75 backdrop-blur-sm modal-safe-pad"
       role="dialog"
       aria-modal="true"
       aria-labelledby="image-share-modal-title"
@@ -92,7 +92,7 @@ export function ImageShareModal() {
       onClick={() => setPayload(null)}
     >
       <div
-        className="w-full max-w-2xl max-h-[92dvh] flex flex-col rounded-xl border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden"
+        className="w-full max-w-2xl max-h-full flex flex-col rounded-xl border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}

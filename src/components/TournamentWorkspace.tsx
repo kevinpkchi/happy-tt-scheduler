@@ -412,7 +412,7 @@ export function TournamentWorkspace({
         compact
       />
       {/* Compact Broadcast Top Bar */}
-      <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-lowest">
+      <header className="sticky top-safe z-30 border-b border-outline-variant bg-surface-container-lowest">
         <div className="max-w-[1400px] mx-auto px-3.5 sm:px-6 min-h-14 py-2 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2">
           {/* Row 1 on Mobile / Left on Desktop: Seal + Title + Badge + Sync */}
           <div className="flex items-center justify-between lg:justify-start gap-2.5 min-w-0">

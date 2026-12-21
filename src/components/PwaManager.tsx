@@ -128,14 +128,14 @@ export function PwaProvider({ children }: { children: React.ReactNode }) {
 
       {guideOpen && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad"
           role="dialog"
           aria-modal="true"
           aria-labelledby="pwa-install-guide-title"
           onClick={() => setGuideOpen(false)}
         >
           <div
-            className="w-full max-w-md rounded-xl border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden"
+            className="w-full max-w-md max-h-full overflow-y-auto rounded-xl border border-outline-variant bg-surface-container-lowest paper-shadow"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="px-5 py-4 bg-surface-container-low border-b border-outline-variant flex items-center justify-between gap-3">

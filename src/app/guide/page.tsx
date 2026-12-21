@@ -23,7 +23,7 @@ export default function GuidePage() {
   return (
     <div className="min-h-screen flex flex-col bg-surface text-on-surface">
       {/* Header */}
-      <header className="sticky top-0 z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
+      <header className="sticky top-safe z-30 border-b border-outline-variant bg-surface-container-low/95 backdrop-blur-sm">
         <div className="max-w-[1200px] mx-auto px-3.5 sm:px-8 min-h-14 py-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
           <div className="flex items-center gap-2.5 min-w-0 flex-1 sm:flex-initial">
             <Link href="/" className="flex items-center gap-2.5 min-w-0">

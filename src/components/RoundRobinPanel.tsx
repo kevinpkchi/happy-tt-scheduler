@@ -686,8 +686,8 @@ export function RoundRobinPanel({
 
       {/* Match Score & Rich Note Modal */}
       {editingMatch && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-lg bg-surface-container-lowest paper-shadow border border-outline-variant overflow-hidden max-h-[90vh] flex flex-col">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 backdrop-blur-sm modal-safe-pad">
+          <div className="w-full max-w-lg rounded-lg bg-surface-container-lowest paper-shadow border border-outline-variant overflow-hidden max-h-full flex flex-col">
             <div className="flex items-center justify-between px-5 py-4 bg-primary text-on-primary shrink-0">
               <div>
                 <h3 className="font-display font-bold text-sm">輸入循環賽比分與備註</h3>
