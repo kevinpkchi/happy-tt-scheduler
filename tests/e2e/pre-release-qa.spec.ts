@@ -166,6 +166,15 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("button", { name: "建立", exact: true }).click();
     await expect(page.getByRole("button", { name: /丙組決賽/ })).toBeVisible();
 
+    // Verify exporting bracket PNG opens the in-app Image Share Modal (never navigates away)
+    const bracketUrlBefore = page.url();
+    await page.getByRole("button", { name: "匯出高解析度 PNG" }).click();
+    await expect(page.getByTestId("image-share-modal")).toBeVisible();
+    await expect(page.getByTestId("image-share-preview")).toBeVisible();
+    expect(page.url()).toBe(bracketUrlBefore);
+    await page.getByRole("button", { name: "關閉分享視窗" }).click();
+    await expect(page.getByTestId("image-share-modal")).toHaveCount(0);
+
     expect(pageErrors).toEqual([]);
   });
 
@@ -201,11 +210,19 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     ]);
     expect(xlsxDownload.suggestedFilename()).toContain("選手分組名單.xlsx");
 
+    // Clicking 匯出分組圖 PNG opens the in-app Image Share Modal with preview & download button
+    const rosterUrlBefore = page.url();
+    await page.getByRole("button", { name: "匯出分組圖 PNG" }).click();
+    await expect(page.getByTestId("image-share-modal")).toBeVisible();
+    await expect(page.getByTestId("image-share-preview")).toBeVisible();
+    expect(page.url()).toBe(rosterUrlBefore);
     const [pngDownload] = await Promise.all([
       page.waitForEvent("download"),
-      page.getByRole("button", { name: "匯出分組圖 PNG" }).click(),
+      page.getByTestId("image-share-download-btn").click(),
     ]);
     expect(pngDownload.suggestedFilename()).toContain("選手分組名單.png");
+    await page.getByRole("button", { name: "關閉分享視窗" }).click();
+    await expect(page.getByTestId("image-share-modal")).toHaveCount(0);
 
     // Switch to Round-Robin tab and enter a match score with per-game small points
     await page.getByRole("tab", { name: /分組循環賽/ }).click();

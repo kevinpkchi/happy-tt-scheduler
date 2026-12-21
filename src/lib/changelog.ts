@@ -179,6 +179,15 @@ export const FEATURE_CATALOG: FeatureGroup[] = [
 
 export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
   {
+    date: "2026-12-21",
+    headline: "圖片一鍵系統分享視窗與頁內長按預覽升級",
+    tag: "分享體驗優化",
+    highlights: [
+      "決賽賽程圖（PNG / JPG）、選手分組圖（PNG）、分組循環積分圖（PNG）與 QR Code 海報產生後，改為留在原頁面開啟「圖片預覽與分享視窗」（不再跳離至裸圖檔頁面）。",
+      "手機與 PWA 裝置產生圖片後會自動呼叫系統原生分享選單（Web Share API，可直接傳送 LINE、AirDrop 或存入相簿），視窗內圖片亦支援原生長按儲存／分享，並提供一鍵複製圖片與下載圖檔按鈕。",
+    ],
+  },
+  {
     date: "2026-12-20",
     headline: "全套現場賽務升級、LINE/FB 動態預覽圖與正式雲端上線",
     tag: "正式版大更新",

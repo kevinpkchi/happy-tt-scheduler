@@ -9,9 +9,14 @@ import {
 } from "@/types/tournament";
 import { BRACKET_THEMES } from "@/lib/themes";
 import { formatParticipantName, makeId } from "@/lib/tournament-engine";
+import {
+  canvasToImagePayload,
+  dataUrlToBlob,
+  presentGeneratedImage,
+} from "@/lib/image-share";
 
 /**
- * Serializes an SVG DOM element into a crisp 3x resolution PNG or JPG data URL and downloads it.
+ * Serializes an SVG DOM element into a crisp 3x resolution PNG or JPG and opens the Share / Preview sheet.
  */
 export async function exportSvgToImage(
   svgElement: SVGSVGElement,
@@ -20,8 +25,16 @@ export async function exportSvgToImage(
   scale = 3,
   bgColor = "#ffffff"
 ): Promise<void> {
+  const mimeType = format === "jpg" ? "image/jpeg" : "image/png";
   const dataUrl = await renderSvgToDataUrl(svgElement, format, scale, bgColor);
-  triggerDownload(dataUrl, `${sanitizeFilename(filename)}.${format}`);
+  const fullFilename = `${sanitizeFilename(filename)}.${format}`;
+  await presentGeneratedImage({
+    blob: dataUrlToBlob(dataUrl),
+    dataUrl,
+    filename: fullFilename,
+    title: filename,
+    mimeType,
+  });
 }
 
 /**
@@ -527,9 +540,9 @@ export function exportGroupedRosterExcel(data: TournamentData): void {
 }
 
 /**
- * Exports grouped participants as a crisp 2x high-resolution PNG poster styled with the tournament's theme.
+ * Exports grouped participants as a crisp 2x high-resolution PNG poster and opens the Share / Preview sheet.
  */
-export function exportGroupedRosterPng(data: TournamentData): void {
+export async function exportGroupedRosterPng(data: TournamentData): Promise<void> {
   const theme = BRACKET_THEMES[data.display.theme] ?? BRACKET_THEMES["arena-crimson"];
   const pMap = new Map(data.participants.map((p) => [p.id, p]));
   const assignedIds = new Set<string>();
@@ -687,8 +700,11 @@ export function exportGroupedRosterPng(data: TournamentData): void {
     });
   });
 
-  triggerDownload(
-    canvas.toDataURL("image/png"),
-    `${sanitizeFilename(data.title)}_選手分組名單.png`
+  const payload = await canvasToImagePayload(
+    canvas,
+    `${sanitizeFilename(data.title)}_選手分組名單.png`,
+    `${data.title} - 選手分組名單`,
+    "image/png"
   );
+  await presentGeneratedImage(payload);
 }

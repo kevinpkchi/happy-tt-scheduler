@@ -8,6 +8,7 @@ import {
 import "./globals.css";
 import { AppearanceProvider } from "@/components/AppearanceProvider";
 import { PwaProvider } from "@/components/PwaManager";
+import { ImageShareModal } from "@/components/ImageShareModal";
 
 const notoSansTC = Noto_Sans_TC({
   variable: "--font-noto-sans-tc",
@@ -132,7 +133,10 @@ export default function RootLayout({
       </head>
       <body className="min-h-full flex flex-col bg-surface text-on-surface font-sans transition-colors duration-150">
         <AppearanceProvider>
-          <PwaProvider>{children}</PwaProvider>
+          <PwaProvider>
+            {children}
+            <ImageShareModal />
+          </PwaProvider>
         </AppearanceProvider>
       </body>
     </html>

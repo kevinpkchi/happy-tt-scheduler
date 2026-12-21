@@ -6,6 +6,7 @@ import {
   syncRoundRobinMatches,
 } from "@/lib/tournament-engine";
 import { Participant, TournamentData } from "@/types/tournament";
+import { canvasToImagePayload, presentGeneratedImage } from "@/lib/image-share";
 
 function escHtml(text: string): string {
   return text
@@ -409,8 +410,12 @@ export async function exportRoundRobinToPng(data: TournamentData): Promise<void>
   ctx.textAlign = "right";
   ctx.fillText("高解析度分組循環戰報", canvasW - padX, canvasH - 20);
 
-  const a = document.createElement("a");
-  a.href = canvas.toDataURL("image/png");
-  a.download = `${data.title}_分組循環積分表.png`;
-  a.click();
+  const safeTitle = data.title.replace(/[\\/:*?"<>|]+/g, "_").trim() || "tournament";
+  const payload = await canvasToImagePayload(
+    canvas,
+    `${safeTitle}_分組循環積分表.png`,
+    `${data.title} - 分組循環積分表`,
+    "image/png"
+  );
+  await presentGeneratedImage(payload);
 }

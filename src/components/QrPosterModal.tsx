@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState } from "react";
 import QRCode from "qrcode";
+import { canvasToImagePayload, presentGeneratedImage } from "@/lib/image-share";
 import { QrCode, X, Download, Printer, Copy, Check } from "lucide-react";
 
 interface QrPosterModalProps {
@@ -125,10 +126,14 @@ export function QrPosterModal({
     ctx.font = '500 22px "Noto Sans TC", sans-serif';
     ctx.fillText("© 2026 Developed by K Chi", 540, 1365);
 
-    const a = document.createElement("a");
-    a.href = canvas.toDataURL("image/png");
-    a.download = `${title}_QR海報.png`;
-    a.click();
+    const safeTitle = title.replace(/[\\/:*?"<>|]+/g, "_").trim() || "tournament";
+    const payload = await canvasToImagePayload(
+      canvas,
+      `${safeTitle}_QR海報.png`,
+      `${title} - QR Code 海報`,
+      "image/png"
+    );
+    await presentGeneratedImage(payload);
   };
 
   const handlePrintPoster = () => {
