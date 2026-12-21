@@ -83,7 +83,7 @@ export default function PrivacyPage() {
               四、聯絡方式與資料刪除
             </h2>
             <p>
-              若您有任何隱私疑問或希望從進階使用者名單中移除您的電子郵件，請聯繫系統管理員：
+              若您有任何隱私疑問或移除您的個人資訊，請聯繫系統管理員：
               <a
                 href="mailto:kevinpkchi@gmail.com"
                 className="text-primary font-mono font-semibold hover:underline ml-1"
