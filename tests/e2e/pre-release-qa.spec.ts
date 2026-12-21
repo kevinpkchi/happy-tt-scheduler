@@ -270,6 +270,11 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     // Verify auto-tallied 3:0 and 小分率 appear in standings
     await expect(page.getByText("3:0").first()).toBeVisible();
     await expect(page.getByText(/小分率/).first()).toBeVisible();
+
+    // Verify unfinished tournament shows 「進行中」 on homepage list
+    const blankSlug = page.url().split("/t/")[1];
+    await page.goto("/");
+    await expect(page.getByTestId(`tournament-status-${blankSlug}`)).toHaveText("進行中");
   });
 
   test("5. QR Poster Modal, Player Highlight Search, Court Dispatch Board & Mobile Quick Score", async ({
@@ -292,6 +297,17 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     // Player highlight search ("找選手高亮")
     await page.getByLabel("選擇要高亮標示的選手").selectOption({ label: "劉士銘" });
     await expect(page.getByText(/甲組 · .*甲冠/)).toBeVisible();
+
+    // Detailed Results tab: verify 1st-to-last ranking & per-player W/L records
+    await page.getByRole("tab", { name: "詳細成績" }).click();
+    await expect(page.getByTestId("detailed-results-panel")).toBeVisible();
+    await expect(page.getByTestId("detailed-completion-badge")).toHaveText("比賽已完成");
+    await expect(page.getByTestId("detailed-rank-row-1")).toContainText("劉士銘");
+    await expect(page.getByTestId("detailed-rank-row-1")).toContainText("冠軍");
+    await expect(page.getByTestId("detailed-rank-row-1")).toContainText("5 勝");
+    await expect(page.getByTestId("detailed-rank-row-1")).toContainText("0 敗");
+    await expect(page.getByTestId("detailed-rank-row-2")).toContainText("賴竑亦");
+    await expect(page.getByTestId("detailed-rank-row-12")).toBeVisible();
 
     // Court Dispatch Board: assign a bracket/RR match to Table 1
     await page.getByRole("tab", { name: "球桌叫號看板" }).click();
@@ -441,6 +457,8 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.goto("/");
     await expect(page.getByTestId("user-role-badge")).toHaveText("進階使用者");
     await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toBeVisible();
+    await expect(page.getByTestId(`tournament-status-${createdSlug}`)).toHaveText("已完成");
+    await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toContainText("冠軍：劉士銘");
     await page
       .getByTestId(`home-tournament-card-${createdSlug}`)
       .getByRole("button", { name: "進入編輯" })
@@ -610,6 +628,10 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
     await page.waitForURL(/\/t\/[a-z]{8}$/);
     await assertNoSquishedButtonsOrOverflow("Workspace-Bracket");
+
+    await page.getByRole("tab", { name: "詳細成績" }).click();
+    await expect(page.getByTestId("detailed-results-panel")).toBeVisible();
+    await assertNoSquishedButtonsOrOverflow("Workspace-Results");
 
     await page.getByRole("tab", { name: /選手與分組/ }).click();
     await assertNoSquishedButtonsOrOverflow("Workspace-Roster");

@@ -5,12 +5,15 @@ import {
   BracketRankingSummary,
   BracketSize,
   BracketSlot,
+  DetailedPlayerResult,
   GameScore,
   Group,
   GroupStandingRow,
   MatchMode,
   Participant,
+  PlayerMatchRecord,
   RoundRobinMatch,
+  TournamentCompletionStatus,
   TournamentData,
 } from "@/types/tournament";
 
@@ -1253,4 +1256,594 @@ export function smartMergeTournamentData(
           : server.brackets.extra,
     },
   };
+}
+
+/**
+ * Determines whether a tournament is completed based on whether Champion (1st),
+ * Runner-up (2nd), 3rd place(s) (and 4th if 3rd-place playoff is enabled), and
+ * 5th place(s) (for 8+ brackets) have all been decided.
+ */
+export function getTournamentCompletionStatus(
+  data: TournamentData
+): TournamentCompletionStatus {
+  const main = data.brackets.main;
+  const rankings = computeBracketRankings(
+    main,
+    data.participants,
+    data.settings.mode
+  );
+
+  const hasChampion = Boolean(rankings.champion);
+  const hasRunnerUp = Boolean(rankings.runnerUp);
+
+  let hasThird = true;
+  if (main.size >= 4) {
+    if (main.hasThirdPlacePlayoff) {
+      hasThird = rankings.thirdPlace.length >= 1 && Boolean(rankings.fourthPlace);
+    } else {
+      hasThird = rankings.thirdPlace.length >= 2;
+    }
+  }
+
+  let hasFifth = true;
+  if (main.size >= 8) {
+    const totalRounds = Math.log2(main.size);
+    const qfRound = totalRounds - 3;
+    const qfMatches = main.matches.filter((m) => m.round === qfRound);
+    const pMap = new Map(data.participants.map((p) => [p.id, p]));
+
+    const hasRealPlayer = (slot: BracketSlot) =>
+      !slot.isBye && Boolean(getSlotDisplayName(slot, pMap, data.settings.mode));
+
+    const playableQfMatches = qfMatches.filter(
+      (m) => hasRealPlayer(m.slot1) && hasRealPlayer(m.slot2)
+    );
+    const allPlayableQfDecided =
+      playableQfMatches.length > 0 &&
+      playableQfMatches.every((m) => m.winnerSlot !== null);
+
+    hasFifth = allPlayableQfDecided && rankings.fifthPlace.length >= playableQfMatches.length;
+  }
+
+  return {
+    completed: hasChampion && hasRunnerUp && hasThird && hasFifth,
+    champion: rankings.champion,
+    runnerUp: rankings.runnerUp,
+    thirdPlace: rankings.thirdPlace,
+    fifthPlace: rankings.fifthPlace,
+  };
+}
+
+/**
+ * Computes full tournament detailed standings sorted strictly from 1st place to last place,
+ * together with every participant's complete match-by-match Win/Loss log across Group Stage
+ * and all Knockout brackets.
+ */
+export function computeTournamentDetailedStandings(
+  data: TournamentData
+): DetailedPlayerResult[] {
+  const mode = data.settings.mode;
+  const pMap = new Map<string, Participant>(data.participants.map((p) => [p.id, p]));
+  const syncedRR = syncRoundRobinMatches(data.groups, data.roundRobinMatches);
+
+  interface PlayerAccumulator {
+    id: string;
+    displayName: string;
+    groupLabel: string | null;
+    groupRank: number | null;
+    seed?: number;
+    rating?: number;
+    club?: string;
+    wins: number;
+    losses: number;
+    gamesWon: number;
+    gamesLost: number;
+    pointsWon: number;
+    pointsLost: number;
+    records: PlayerMatchRecord[];
+    // Placement tracking
+    mainRank: number | null; // 1, 2, 3, 4, 5, 9, 17, 33
+    mainTierLabel: string | null;
+    mainDeepestRound: number; // for active players still in main bracket
+    secondaryBracketPriority: number | null; // 0 = consolation, 1.. = extra index
+    secondaryRank: number | null;
+    secondaryTierLabel: string | null;
+  }
+
+  const accMap = new Map<string, PlayerAccumulator>();
+
+  const ensureAcc = (id: string, fallbackName?: string): PlayerAccumulator => {
+    const existing = accMap.get(id);
+    if (existing) return existing;
+    const p = pMap.get(id);
+    const created: PlayerAccumulator = {
+      id,
+      displayName: p ? formatParticipantName(p, mode) : fallbackName || "未知選手",
+      groupLabel: null,
+      groupRank: null,
+      seed: p?.seed,
+      rating: p?.rating,
+      club: p?.club,
+      wins: 0,
+      losses: 0,
+      gamesWon: 0,
+      gamesLost: 0,
+      pointsWon: 0,
+      pointsLost: 0,
+      records: [],
+      mainRank: null,
+      mainTierLabel: null,
+      mainDeepestRound: -1,
+      secondaryBracketPriority: null,
+      secondaryRank: null,
+      secondaryTierLabel: null,
+    };
+    accMap.set(id, created);
+    return created;
+  };
+
+  // Seed all registered participants first
+  for (const p of data.participants) {
+    ensureAcc(p.id);
+  }
+
+  // 1. Group Stage Standings & Match Records
+  const groupNameById = new Map<string, string>();
+  for (const g of data.groups) {
+    groupNameById.set(g.id, g.name);
+    const standings = computeGroupStandings(g, syncedRR);
+    for (const row of standings) {
+      const acc = ensureAcc(row.participantId);
+      acc.groupLabel = `${g.name}組 · ${row.rankLabel}`;
+      acc.groupRank = row.rank;
+    }
+  }
+
+  for (const m of syncedRR) {
+    if (!m.winnerId) continue;
+    const gName = groupNameById.get(m.groupId) ?? "";
+    const stage = gName ? `${gName}組循環賽` : "分組循環賽";
+    const a1 = ensureAcc(m.p1Id);
+    const a2 = ensureAcc(m.p2Id);
+    const p1Won = m.winnerId === m.p1Id;
+
+    const tallied = tallyGameScores(m.gameScores);
+    const s1Summary =
+      m.gameScores && m.gameScores.length > 0
+        ? formatGameScoresSummary(m.gameScores)
+        : undefined;
+    const s2Summary =
+      m.gameScores && m.gameScores.length > 0
+        ? formatGameScoresSummary(
+            m.gameScores.map((g) => ({ p1: g.p2, p2: g.p1 }))
+          )
+        : undefined;
+
+    if (p1Won) {
+      a1.wins += 1;
+      a2.losses += 1;
+    } else {
+      a2.wins += 1;
+      a1.losses += 1;
+    }
+
+    if (m.score1 !== null && m.score2 !== null) {
+      a1.gamesWon += m.score1;
+      a1.gamesLost += m.score2;
+      a2.gamesWon += m.score2;
+      a2.gamesLost += m.score1;
+    }
+    if (tallied) {
+      a1.pointsWon += tallied.points1;
+      a1.pointsLost += tallied.points2;
+      a2.pointsWon += tallied.points2;
+      a2.pointsLost += tallied.points1;
+    }
+
+    a1.records.push({
+      id: `${m.id}_p1`,
+      stage,
+      stageCategory: "group",
+      opponentId: a2.id,
+      opponentName: a2.displayName,
+      result: p1Won ? "win" : "loss",
+      myScore: m.score1,
+      opponentScore: m.score2,
+      gameScoresSummary: s1Summary,
+    });
+    a2.records.push({
+      id: `${m.id}_p2`,
+      stage,
+      stageCategory: "group",
+      opponentId: a1.id,
+      opponentName: a1.displayName,
+      result: p1Won ? "loss" : "win",
+      myScore: m.score2,
+      opponentScore: m.score1,
+      gameScoresSummary: s2Summary,
+    });
+  }
+
+  // Helper to resolve a BracketSlot to a stable participant accumulator key
+  const resolveSlotAcc = (slot: BracketSlot): PlayerAccumulator | null => {
+    if (slot.isBye) return null;
+    if (slot.participantId) {
+      return ensureAcc(slot.participantId);
+    }
+    const custom = slot.customName?.trim();
+    if (custom) {
+      return ensureAcc(`custom:${custom}`, custom);
+    }
+    return null;
+  };
+
+  // Helper to record a completed bracket match for both players
+  const recordBracketMatch = (
+    m: BracketMatch,
+    stage: string,
+    stageCategory: "main-bracket" | "consolation" | "extra"
+  ) => {
+    if (!m.winnerSlot) return;
+    if (m.slot1.isBye || m.slot2.isBye) return; // skip BYE walkovers
+    const a1 = resolveSlotAcc(m.slot1);
+    const a2 = resolveSlotAcc(m.slot2);
+    if (!a1 || !a2) return;
+
+    const p1Won = m.winnerSlot === 1;
+    if (p1Won) {
+      a1.wins += 1;
+      a2.losses += 1;
+    } else {
+      a2.wins += 1;
+      a1.losses += 1;
+    }
+
+    if (m.score1 !== null && m.score2 !== null) {
+      a1.gamesWon += m.score1;
+      a1.gamesLost += m.score2;
+      a2.gamesWon += m.score2;
+      a2.gamesLost += m.score1;
+    }
+
+    const tallied = tallyGameScores(m.gameScores);
+    if (tallied) {
+      a1.pointsWon += tallied.points1;
+      a1.pointsLost += tallied.points2;
+      a2.pointsWon += tallied.points2;
+      a2.pointsLost += tallied.points1;
+    }
+
+    const s1Summary =
+      m.gameScores && m.gameScores.length > 0
+        ? formatGameScoresSummary(m.gameScores)
+        : undefined;
+    const s2Summary =
+      m.gameScores && m.gameScores.length > 0
+        ? formatGameScoresSummary(
+            m.gameScores.map((g) => ({ p1: g.p2, p2: g.p1 }))
+          )
+        : undefined;
+
+    a1.records.push({
+      id: `${m.id}_s1`,
+      stage,
+      stageCategory,
+      opponentId: a2.id,
+      opponentName: a2.displayName,
+      result: p1Won ? "win" : "loss",
+      myScore: m.score1,
+      opponentScore: m.score2,
+      gameScoresSummary: s1Summary,
+    });
+    a2.records.push({
+      id: `${m.id}_s2`,
+      stage,
+      stageCategory,
+      opponentId: a1.id,
+      opponentName: a1.displayName,
+      result: p1Won ? "loss" : "win",
+      myScore: m.score2,
+      opponentScore: m.score1,
+      gameScoresSummary: s2Summary,
+    });
+  };
+
+  const getRoundStageLabel = (
+    prefix: string,
+    round: number,
+    totalRounds: number,
+    size: number
+  ): string => {
+    const remaining = size / Math.pow(2, round);
+    if (round === totalRounds - 1) return `${prefix} 決賽`;
+    if (remaining === 4) return `${prefix} 4強`;
+    return `${prefix} ${remaining}強`;
+  };
+
+  // Helper to extract official knockout placements & match records for a bracket
+  const processBracket = (
+    br: BracketConfig,
+    kind: "main-bracket" | "consolation" | "extra",
+    prefix: string,
+    secondaryPriority: number | null
+  ) => {
+    const totalRounds = Math.log2(br.size);
+    const sortedMatches = [...br.matches].sort(
+      (a, b) => a.round - b.round || a.position - b.position
+    );
+
+    const applyRank = (
+      acc: PlayerAccumulator | null,
+      rank: number,
+      label: string
+    ) => {
+      if (!acc) return;
+      if (kind === "main-bracket") {
+        // Better (smaller) rank always wins if a player appears in multiple rounds
+        if (acc.mainRank === null || rank < acc.mainRank) {
+          acc.mainRank = rank;
+          acc.mainTierLabel = label;
+        }
+      } else if (secondaryPriority !== null) {
+        if (
+          acc.secondaryBracketPriority === null ||
+          secondaryPriority < acc.secondaryBracketPriority ||
+          (secondaryPriority === acc.secondaryBracketPriority &&
+            (acc.secondaryRank === null || rank < acc.secondaryRank))
+        ) {
+          acc.secondaryBracketPriority = secondaryPriority;
+          acc.secondaryRank = rank;
+          acc.secondaryTierLabel = label;
+        }
+      }
+    };
+
+    // Track deepest round & record winners-side matches
+    for (const m of sortedMatches) {
+      const a1 = resolveSlotAcc(m.slot1);
+      const a2 = resolveSlotAcc(m.slot2);
+      if (kind === "main-bracket") {
+        if (a1 && m.round > a1.mainDeepestRound) a1.mainDeepestRound = m.round;
+        if (a2 && m.round > a2.mainDeepestRound) a2.mainDeepestRound = m.round;
+      }
+
+      const stage = getRoundStageLabel(prefix, m.round, totalRounds, br.size);
+      recordBracketMatch(m, stage, kind);
+
+      if (m.winnerSlot) {
+        const winAcc = resolveSlotAcc(m.winnerSlot === 1 ? m.slot1 : m.slot2);
+        const loseAcc = resolveSlotAcc(m.winnerSlot === 1 ? m.slot2 : m.slot1);
+        const distFromFinal = totalRounds - 1 - m.round;
+
+        if (br.format !== "double-elimination") {
+          if (distFromFinal === 0) {
+            applyRank(
+              winAcc,
+              1,
+              kind === "main-bracket" ? "冠軍" : `${prefix}冠軍`
+            );
+            applyRank(
+              loseAcc,
+              2,
+              kind === "main-bracket" ? "亞軍" : `${prefix}亞軍`
+            );
+          } else if (distFromFinal === 1 && !br.hasThirdPlacePlayoff) {
+            applyRank(
+              loseAcc,
+              3,
+              kind === "main-bracket" ? "季軍" : `${prefix}季軍`
+            );
+          } else if (distFromFinal >= 2) {
+            const tierRank = Math.pow(2, distFromFinal) + 1; // 5, 9, 17, 33
+            applyRank(
+              loseAcc,
+              tierRank,
+              kind === "main-bracket"
+                ? `並列第 ${tierRank} 名`
+                : `${prefix}並列第 ${tierRank} 名`
+            );
+          }
+        }
+      }
+    }
+
+    // 3rd-place playoff
+    if (br.hasThirdPlacePlayoff && br.thirdPlaceMatch) {
+      recordBracketMatch(br.thirdPlaceMatch, `${prefix} 季軍戰`, kind);
+      if (br.thirdPlaceMatch.winnerSlot) {
+        const wAcc = resolveSlotAcc(
+          br.thirdPlaceMatch.winnerSlot === 1
+            ? br.thirdPlaceMatch.slot1
+            : br.thirdPlaceMatch.slot2
+        );
+        const lAcc = resolveSlotAcc(
+          br.thirdPlaceMatch.winnerSlot === 1
+            ? br.thirdPlaceMatch.slot2
+            : br.thirdPlaceMatch.slot1
+        );
+        applyRank(
+          wAcc,
+          3,
+          kind === "main-bracket" ? "季軍" : `${prefix}季軍`
+        );
+        applyRank(
+          lAcc,
+          4,
+          kind === "main-bracket" ? "殿軍" : `${prefix}第 4 名`
+        );
+      }
+    }
+
+    // Double-elimination losers bracket + grand final
+    if (br.format === "double-elimination") {
+      const sortedLosers = [...(br.losersMatches ?? [])].sort(
+        (a, b) => a.round - b.round || a.position - b.position
+      );
+      const maxLR = sortedLosers.reduce((mx, m) => Math.max(mx, m.round), 0);
+      for (const lm of sortedLosers) {
+        recordBracketMatch(lm, `${prefix} 敗部 R${lm.round + 1}`, kind);
+        if (lm.winnerSlot) {
+          const loseAcc = resolveSlotAcc(
+            lm.winnerSlot === 1 ? lm.slot2 : lm.slot1
+          );
+          if (lm.round === maxLR) {
+            applyRank(
+              loseAcc,
+              3,
+              kind === "main-bracket" ? "季軍" : `${prefix}季軍`
+            );
+          } else {
+            const rankNum = lm.round >= maxLR - 1 ? 4 : 5;
+            applyRank(
+              loseAcc,
+              rankNum,
+              kind === "main-bracket"
+                ? `第 ${rankNum} 名`
+                : `${prefix}第 ${rankNum} 名`
+            );
+          }
+        }
+      }
+      if (br.grandFinalMatch) {
+        recordBracketMatch(br.grandFinalMatch, `${prefix} 總決賽`, kind);
+        if (br.grandFinalMatch.winnerSlot) {
+          const wAcc = resolveSlotAcc(
+            br.grandFinalMatch.winnerSlot === 1
+              ? br.grandFinalMatch.slot1
+              : br.grandFinalMatch.slot2
+          );
+          const lAcc = resolveSlotAcc(
+            br.grandFinalMatch.winnerSlot === 1
+              ? br.grandFinalMatch.slot2
+              : br.grandFinalMatch.slot1
+          );
+          applyRank(
+            wAcc,
+            1,
+            kind === "main-bracket" ? "冠軍" : `${prefix}冠軍`
+          );
+          applyRank(
+            lAcc,
+            2,
+            kind === "main-bracket" ? "亞軍" : `${prefix}亞軍`
+          );
+        }
+      }
+    }
+  };
+
+  processBracket(data.brackets.main, "main-bracket", "主決賽", null);
+  if (data.brackets.consolation) {
+    processBracket(
+      data.brackets.consolation,
+      "consolation",
+      data.brackets.consolation.title || "安慰賽",
+      0
+    );
+  }
+  (data.brackets.extra ?? []).forEach((eb, idx) => {
+    processBracket(eb, "extra", eb.title || `分級決賽 ${idx + 1}`, idx + 1);
+  });
+
+  // Sort strictly from 1st place to last place
+  const list = Array.from(accMap.values());
+
+  const getSortKey = (a: PlayerAccumulator): [number, number] => {
+    if (a.mainRank !== null) {
+      return [1, a.mainRank];
+    }
+    if (a.mainDeepestRound >= 0) {
+      // Entered main bracket but hasn't finished yet
+      return [2, 100 - a.mainDeepestRound];
+    }
+    if (a.secondaryRank !== null && a.secondaryBracketPriority !== null) {
+      return [3 + a.secondaryBracketPriority, a.secondaryRank];
+    }
+    if (a.groupRank !== null) {
+      return [20, a.groupRank];
+    }
+    if (a.wins + a.losses > 0) {
+      return [30, 0];
+    }
+    return [40, 0];
+  };
+
+  list.sort((a, b) => {
+    const [pA, rA] = getSortKey(a);
+    const [pB, rB] = getSortKey(b);
+    if (pA !== pB) return pA - pB;
+    if (rA !== rB) return rA - rB;
+
+    if (b.wins !== a.wins) return b.wins - a.wins;
+    const rateA = a.wins + a.losses > 0 ? a.wins / (a.wins + a.losses) : 0;
+    const rateB = b.wins + b.losses > 0 ? b.wins / (b.wins + b.losses) : 0;
+    if (Math.abs(rateB - rateA) > 1e-6) return rateB - rateA;
+
+    const diffA = a.gamesWon - a.gamesLost;
+    const diffB = b.gamesWon - b.gamesLost;
+    if (diffB !== diffA) return diffB - diffA;
+
+    const ptRatioA =
+      a.pointsWon + a.pointsLost > 0
+        ? a.pointsLost === 0
+          ? 99.99
+          : a.pointsWon / a.pointsLost
+        : 0;
+    const ptRatioB =
+      b.pointsWon + b.pointsLost > 0
+        ? b.pointsLost === 0
+          ? 99.99
+          : b.pointsWon / b.pointsLost
+        : 0;
+    if (Math.abs(ptRatioB - ptRatioA) > 1e-6) return ptRatioB - ptRatioA;
+
+    if (b.gamesWon !== a.gamesWon) return b.gamesWon - a.gamesWon;
+    return a.displayName.localeCompare(b.displayName, "zh-Hant");
+  });
+
+  return list.map((acc, idx) => {
+    const played = acc.wins + acc.losses;
+    const winRate = played > 0 ? Math.round((acc.wins / played) * 100) : 0;
+    const pointRatio =
+      acc.pointsWon + acc.pointsLost > 0
+        ? acc.pointsLost === 0
+          ? 99.99
+          : Number((acc.pointsWon / acc.pointsLost).toFixed(2))
+        : null;
+
+    const finalRank = acc.mainRank !== null ? acc.mainRank : idx + 1;
+    const rankTierLabel =
+      acc.mainTierLabel ??
+      (acc.mainDeepestRound >= 0
+        ? "決賽進行中"
+        : acc.secondaryTierLabel ??
+          (acc.groupRank !== null
+            ? `分組第 ${acc.groupRank} 名`
+            : played > 0
+              ? `第 ${idx + 1} 名`
+              : "尚未出賽"));
+
+    return {
+      participantId: acc.id,
+      displayName: acc.displayName,
+      groupLabel: acc.groupLabel,
+      seed: acc.seed,
+      rating: acc.rating,
+      club: acc.club,
+      finalRank,
+      rankTierLabel,
+      orderIndex: idx + 1,
+      played,
+      wins: acc.wins,
+      losses: acc.losses,
+      winRate,
+      gamesWon: acc.gamesWon,
+      gamesLost: acc.gamesLost,
+      gameDiff: acc.gamesWon - acc.gamesLost,
+      pointsWon: acc.pointsWon,
+      pointsLost: acc.pointsLost,
+      pointRatio,
+      records: acc.records,
+    };
+  });
 }

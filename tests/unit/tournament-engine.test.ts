@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import {
   computeBracketRankings,
   computeGroupStandings,
+  computeTournamentDetailedStandings,
   createBlankTournamentData,
   createEmptyBracket,
   distributeParticipantsToGroups,
   formatGameScoresSummary,
+  getTournamentCompletionStatus,
   propagateBracket,
   seedBracketFromGroups,
   smartMergeTournamentData,
@@ -307,5 +309,89 @@ describe("Seeding, Single Elimination & Double Elimination Propagation", () => {
     expect(merged.roundRobinMatches[0].winnerId).toBe("p1");
     expect(merged.roundRobinMatches[1].score2).toBe(3);
     expect(merged.roundRobinMatches[1].winnerId).toBe("p4");
+  });
+});
+
+describe("Tournament Completion Status & Detailed Standings (1st to Last + Match Records)", () => {
+  it("marks demo tournament completed when 1st through 5th places are all decided", () => {
+    const demo = createDemoTournamentData();
+    const status = getTournamentCompletionStatus(demo);
+    expect(status.completed).toBe(true);
+    expect(status.champion).toBe("劉士銘");
+    expect(status.runnerUp).toBe("賴竑亦");
+    expect(status.thirdPlace).toEqual(["莊哲偉", "陳聖武"]);
+    expect(status.fifthPlace).toHaveLength(4);
+  });
+
+  it("marks tournament incomplete when Final or any 5th-place QF match is undecided, or when blank", () => {
+    const blank = createBlankTournamentData({ title: "空白未開打", groupCount: 4 });
+    expect(getTournamentCompletionStatus(blank).completed).toBe(false);
+
+    // Clear Final winner -> incomplete
+    const noFinal = createDemoTournamentData();
+    const finalMatch = noFinal.brackets.main.matches.find((m) => m.round === 2 && m.position === 0)!;
+    finalMatch.winnerSlot = null;
+    const noFinalStatus = getTournamentCompletionStatus(noFinal);
+    expect(noFinalStatus.completed).toBe(false);
+    expect(noFinalStatus.champion).toBeNull();
+
+    // Clear one QF match winner (leaves 5th place undecided) -> incomplete
+    const noQf = createDemoTournamentData();
+    const qfMatch = noQf.brackets.main.matches.find((m) => m.round === 0 && m.position === 0)!;
+    qfMatch.winnerSlot = null;
+    const noQfStatus = getTournamentCompletionStatus(noQf);
+    expect(noQfStatus.completed).toBe(false);
+    expect(noQfStatus.fifthPlace.length).toBeLessThan(4);
+  });
+
+  it("ranks all 12 demo participants strictly from 1st to last with complete W/L match records", () => {
+    const demo = createDemoTournamentData();
+    const standings = computeTournamentDetailedStandings(demo);
+
+    expect(standings).toHaveLength(12);
+    expect(standings.map((r) => r.orderIndex)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+
+    // 1st place: 劉士銘 (5W-0L across 2 group + 3 knockout matches)
+    expect(standings[0]).toMatchObject({
+      displayName: "劉士銘",
+      finalRank: 1,
+      rankTierLabel: "冠軍",
+      wins: 5,
+      losses: 0,
+    });
+    expect(standings[0].records).toHaveLength(5);
+    expect(standings[0].records.every((r) => r.result === "win")).toBe(true);
+
+    // 2nd place: 賴竑亦 (3W-2L across 2 group + 3 knockout matches)
+    expect(standings[1]).toMatchObject({
+      displayName: "賴竑亦",
+      finalRank: 2,
+      rankTierLabel: "亞軍",
+      wins: 3,
+      losses: 2,
+    });
+    expect(standings[1].records).toHaveLength(5);
+
+    // Tied 3rd place (indices 2, 3): 陳聖武 & 莊哲偉
+    expect(standings[2].finalRank).toBe(3);
+    expect(standings[3].finalRank).toBe(3);
+    expect([standings[2].displayName, standings[3].displayName].sort()).toEqual(
+      ["莊哲偉", "陳聖武"].sort()
+    );
+
+    // Tied 5th place (indices 4..7): 黎昕祐, 王宥閎, 劉如紜, 張峻林
+    for (let i = 4; i <= 7; i++) {
+      expect(standings[i].finalRank).toBe(5);
+      expect(standings[i].rankTierLabel).toBe("並列第 5 名");
+      expect(standings[i].records.length).toBe(3); // 2 group + 1 QF
+    }
+
+    // Group-stage eliminated (indices 8..11): 4 players who went 0-2 in group stage
+    for (let i = 8; i <= 11; i++) {
+      expect(standings[i].finalRank).toBeGreaterThanOrEqual(9);
+      expect(standings[i].wins).toBe(0);
+      expect(standings[i].losses).toBe(2);
+      expect(standings[i].records.length).toBe(2);
+    }
   });
 });

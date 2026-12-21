@@ -27,6 +27,7 @@ import {
   Smartphone,
   Radio,
   BookOpen,
+  Award,
 } from "lucide-react";
 import { TournamentData } from "@/types/tournament";
 import {
@@ -46,6 +47,7 @@ import { RoundRobinPanel } from "@/components/RoundRobinPanel";
 import { BracketPanel } from "@/components/BracketPanel";
 import { CourtDispatchPanel } from "@/components/CourtDispatchPanel";
 import { QuickScorePanel } from "@/components/QuickScorePanel";
+import { DetailedResultsPanel } from "@/components/DetailedResultsPanel";
 import { AnnouncementTickerBar } from "@/components/AnnouncementTickerBar";
 
 interface TournamentWorkspaceProps {
@@ -64,6 +66,7 @@ interface TournamentWorkspaceProps {
 
 type TabKey =
   | "bracket"
+  | "results"
   | "roster"
   | "round-robin"
   | "dispatch"
@@ -654,6 +657,7 @@ export function TournamentWorkspace({
             >
               {[
                 { id: "bracket" as TabKey, label: "決賽賽況圖", icon: Trophy },
+                { id: "results" as TabKey, label: "詳細成績", icon: Award },
                 {
                   id: "roster" as TabKey,
                   label: `選手與分組 (${data.participants.length})`,
@@ -820,6 +824,13 @@ export function TournamentWorkspace({
             canExport={isAdvancedUser}
             highlightParticipantId={highlightParticipantId}
             onChange={handleDataChange}
+          />
+        )}
+
+        {activeTab === "results" && (
+          <DetailedResultsPanel
+            data={data}
+            highlightParticipantId={highlightParticipantId}
           />
         )}
 

@@ -8,6 +8,7 @@ import { PwaInstallButton } from "@/components/PwaManager";
 import { HomePortal, HomeTournamentSummary } from "@/components/HomePortal";
 import { dbGetSystemSettings, dbListTournaments } from "@/lib/db";
 import { getAuthContext, OWNER_ADMIN_EMAIL } from "@/lib/auth";
+import { getTournamentCompletionStatus } from "@/lib/tournament-engine";
 import { resolveTickerMessages } from "@/types/tournament";
 
 export const dynamic = "force-dynamic";
@@ -28,18 +29,23 @@ export default async function HomePage({
   let tournaments: HomeTournamentSummary[] = [];
   if (auth.user) {
     const all = await dbListTournaments();
-    tournaments = all.map((t) => ({
-      slug: t.slug,
-      title: t.data.title || t.title,
-      subtitle: t.data.display.subtitle || "",
-      eventDate: t.data.settings.eventDate,
-      mode: t.data.settings.mode,
-      participantCount: t.data.participants.length,
-      groupCount: t.data.groups.length,
-      bracketSize: t.data.brackets.main.size,
-      createdAt: t.createdAt,
-      updatedAt: t.updatedAt,
-    }));
+    tournaments = all.map((t) => {
+      const status = getTournamentCompletionStatus(t.data);
+      return {
+        slug: t.slug,
+        title: t.data.title || t.title,
+        subtitle: t.data.display.subtitle || "",
+        eventDate: t.data.settings.eventDate,
+        mode: t.data.settings.mode,
+        participantCount: t.data.participants.length,
+        groupCount: t.data.groups.length,
+        bracketSize: t.data.brackets.main.size,
+        isCompleted: status.completed,
+        champion: status.champion,
+        createdAt: t.createdAt,
+        updatedAt: t.updatedAt,
+      };
+    });
   }
 
   return (

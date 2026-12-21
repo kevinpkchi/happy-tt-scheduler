@@ -18,6 +18,7 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
+  Clock,
 } from "lucide-react";
 import { CreateTournamentForm } from "@/components/CreateTournamentForm";
 
@@ -30,6 +31,8 @@ export interface HomeTournamentSummary {
   participantCount: number;
   groupCount: number;
   bracketSize: number;
+  isCompleted: boolean;
+  champion: string | null;
   updatedAt: string;
   createdAt: string;
 }
@@ -339,14 +342,39 @@ export function HomePortal({
                       <span className="font-display font-bold text-sm text-on-surface break-words">
                         {t.title}
                       </span>
-                      <span className="px-1.5 py-0.5 rounded-sm bg-success-container text-on-success-container text-[10px] font-bold whitespace-nowrap">
+                      {t.isCompleted ? (
+                        <span
+                          data-testid={`tournament-status-${t.slug}`}
+                          title="冠亞季軍至第五名皆已產生完畢"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container border border-tertiary/50 text-on-success-container text-[10px] font-bold whitespace-nowrap"
+                        >
+                          <CheckCircle2 className="w-3 h-3 text-tertiary shrink-0" />
+                          已完成
+                        </span>
+                      ) : (
+                        <span
+                          data-testid={`tournament-status-${t.slug}`}
+                          title="尚有冠亞季軍或第五名尚未決出"
+                          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-secondary-container/70 border border-secondary/40 text-on-secondary-container text-[10px] font-bold whitespace-nowrap"
+                        >
+                          <Clock className="w-3 h-3 text-secondary shrink-0" />
+                          進行中
+                        </span>
+                      )}
+                      <span className="px-1.5 py-0.5 rounded-sm bg-surface-container text-on-surface-variant text-[10px] font-bold whitespace-nowrap">
                         {t.mode === "doubles" ? "雙打" : "單打"}
                       </span>
                     </div>
 
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-on-surface-variant font-mono tabular-nums">
+                      {t.isCompleted && t.champion && (
+                        <span className="inline-flex items-center gap-1 text-secondary font-bold font-sans">
+                          <Trophy className="w-3 h-3 shrink-0" />
+                          冠軍：{t.champion}
+                        </span>
+                      )}
                       {t.eventDate && (
-                        <span className="inline-flex items-center gap-1 text-secondary font-bold">
+                        <span className="inline-flex items-center gap-1 text-tertiary font-bold">
                           <Calendar className="w-3 h-3 shrink-0" />
                           {t.eventDate.replace(/-/g, "/")}
                         </span>

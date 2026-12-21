@@ -261,3 +261,46 @@ export interface BracketRankingSummary {
   fifthPlace: string[]; // quarterfinal losers
   ninthPlace: string[]; // round of 16 losers (if bracket >= 16)
 }
+
+export interface TournamentCompletionStatus {
+  completed: boolean;
+  champion: string | null;
+  runnerUp: string | null;
+  thirdPlace: string[];
+  fifthPlace: string[];
+}
+
+export interface PlayerMatchRecord {
+  id: string;
+  stage: string;
+  stageCategory: "group" | "main-bracket" | "consolation" | "extra";
+  opponentId: string | null;
+  opponentName: string;
+  result: "win" | "loss";
+  myScore: number | null;
+  opponentScore: number | null;
+  gameScoresSummary?: string;
+}
+
+export interface DetailedPlayerResult {
+  participantId: string;
+  displayName: string;
+  groupLabel: string | null;
+  seed?: number;
+  rating?: number;
+  club?: string;
+  finalRank: number;
+  rankTierLabel: string;
+  orderIndex: number;
+  played: number;
+  wins: number;
+  losses: number;
+  winRate: number;
+  gamesWon: number;
+  gamesLost: number;
+  gameDiff: number;
+  pointsWon: number;
+  pointsLost: number;
+  pointRatio: number | null;
+  records: PlayerMatchRecord[];
+}
