@@ -2,21 +2,19 @@
 
 import React from "react";
 import Link from "next/link";
-import { Calendar, CheckCircle2, Clock, ExternalLink, Pin, Users } from "lucide-react";
+import { Calendar, ExternalLink, Users } from "lucide-react";
 import { BracketSvg } from "@/components/BracketSvg";
 import { TournamentData } from "@/types/tournament";
 
 interface PinnedTournamentCardProps {
   slug: string;
   data: TournamentData;
-  isCompleted: boolean;
   champion: string | null;
 }
 
 export function PinnedTournamentCard({
   slug,
   data,
-  isCompleted,
   champion,
 }: PinnedTournamentCardProps) {
   return (
@@ -29,23 +27,6 @@ export function PinnedTournamentCard({
 
       <header className="flex flex-wrap items-start justify-between gap-2.5 border-b border-outline-variant pb-3">
         <div className="space-y-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-sm bg-secondary text-on-secondary font-mono text-[11px] font-extrabold tracking-wide whitespace-nowrap">
-              <Pin className="w-3 h-3 shrink-0" />
-              置頂分享賽況
-            </span>
-            {isCompleted ? (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-success-container border border-tertiary/50 text-on-success-container text-[10px] font-bold whitespace-nowrap">
-                <CheckCircle2 className="w-3 h-3 text-tertiary shrink-0" />
-                已完成
-              </span>
-            ) : (
-              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-primary/15 border border-primary/40 text-primary text-[10px] font-bold whitespace-nowrap">
-                <Clock className="w-3 h-3 shrink-0" />
-                進行中
-              </span>
-            )}
-          </div>
           <h2 className="font-display font-extrabold text-base sm:text-lg text-on-surface leading-snug break-words">
             {data.title}
           </h2>

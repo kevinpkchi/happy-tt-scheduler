@@ -195,7 +195,7 @@ export function BracketSvg({
     const cardHeight = mode === "doubles" ? 84 : 68;
     const thirdPlaceExtra =
       bracket.hasThirdPlacePlayoff && bracket.thirdPlaceMatch ? 64 : 0;
-    const height = leafAnchorY + cardHeight + 38 + thirdPlaceExtra;
+    const height = leafAnchorY + cardHeight + 66 + thirdPlaceExtra;
 
     const nodeX = (round: number, pos: number): number => {
       if (round === -1) {
@@ -243,8 +243,14 @@ export function BracketSvg({
     const champTopY = rankCardY + 14;
     const runnerTopY = rankCardY + 58;
     const thirdTopY = rankCardY + 76;
-    const goldFillBg = isDarkCanvas ? "#2a1b04" : "#fffbeb";
-    const silverFillBg = isDarkCanvas ? "#0f243d" : "#f1f5f9";
+    // Podium Palette: Champion = Red, Runner-up = Yellow, 3rd = Theme Bronze/Teal
+    const champAccent = isDarkCanvas ? "#e11d48" : "#c8102e";
+    const champFillBg = isDarkCanvas ? "#2a0b12" : "#fef2f2";
+    const champNameColor = isDarkCanvas ? "#fff1f2" : "#7f1d1d";
+    const champSubColor = isDarkCanvas ? "#fda4af" : "#c8102e";
+    const runnerAccent = isDarkCanvas ? "#f59e0b" : "#eab308";
+    const runnerFillBg = isDarkCanvas ? "#2a1c04" : "#fefce8";
+    const runnerNameColor = isDarkCanvas ? "#fef3c7" : theme.rankValueColor;
     const bronzeFillBg = isDarkCanvas ? "#082830" : "#ecfdf5";
     const fifthFillBg = isDarkCanvas ? "#0b1e35" : "#f8fafc";
     const champNameLines = splitDoublesLabel(rankings.champion ?? "待決出");
@@ -522,16 +528,16 @@ export function BracketSvg({
               strokeWidth={1.8}
             />
 
-            {/* 2ND PLACE PODIUM (Left, Medium Height) */}
+            {/* 2ND PLACE PODIUM (Left, Medium Height — Yellow) */}
             <rect
               x={podiumLeftX}
               y={runnerTopY}
               width={podiumSideW}
               height={podiumBaseY - runnerTopY}
               rx={8}
-              fill={silverFillBg}
-              stroke={theme.silverColor}
-              strokeWidth={1.6}
+              fill={runnerFillBg}
+              stroke={runnerAccent}
+              strokeWidth={1.8}
             />
             <rect
               x={podiumLeftX}
@@ -539,13 +545,13 @@ export function BracketSvg({
               width={podiumSideW}
               height={28}
               rx={7}
-              fill={theme.silverColor}
+              fill={runnerAccent}
             />
             <text
               x={podiumLeftX + podiumSideW / 2}
               y={runnerTopY + 19}
               textAnchor="middle"
-              fill={isDarkCanvas ? "#0f172a" : "#ffffff"}
+              fill="#1a1100"
               fontFamily={TITLE_FONT}
               fontSize={13.5}
               fontWeight={900}
@@ -557,7 +563,7 @@ export function BracketSvg({
                 x={podiumLeftX + podiumSideW / 2}
                 y={runnerTopY + 92}
                 textAnchor="middle"
-                fill={theme.rankValueColor}
+                fill={runnerNameColor}
                 fontFamily={TITLE_FONT}
                 fontSize={fitPodiumFontSize(runnerNameLines[0], 28, 15, podiumSideW - 18)}
                 fontWeight={900}
@@ -570,7 +576,7 @@ export function BracketSvg({
                   x={podiumLeftX + podiumSideW / 2}
                   y={runnerTopY + 76}
                   textAnchor="middle"
-                  fill={theme.rankValueColor}
+                  fill={runnerNameColor}
                   fontFamily={TITLE_FONT}
                   fontSize={fitPodiumFontSize(runnerNameLines[0], 20, 13, podiumSideW - 16)}
                   fontWeight={800}
@@ -581,7 +587,7 @@ export function BracketSvg({
                   x={podiumLeftX + podiumSideW / 2}
                   y={runnerTopY + 104}
                   textAnchor="middle"
-                  fill={theme.rankValueColor}
+                  fill={runnerNameColor}
                   fontFamily={TITLE_FONT}
                   fontSize={fitPodiumFontSize(runnerNameLines[1], 20, 13, podiumSideW - 16)}
                   fontWeight={800}
@@ -591,15 +597,15 @@ export function BracketSvg({
               </>
             )}
 
-            {/* 1ST PLACE CHAMPION PODIUM (Center, Tallest & Largest!) */}
+            {/* 1ST PLACE CHAMPION PODIUM (Center, Tallest & Largest — Red) */}
             <rect
               x={podiumCenterX}
               y={champTopY}
               width={podiumCenterW}
               height={podiumBaseY - champTopY}
               rx={10}
-              fill={goldFillBg}
-              stroke={theme.goldColor}
+              fill={champFillBg}
+              stroke={champAccent}
               strokeWidth={2.6}
             />
             <rect
@@ -608,13 +614,13 @@ export function BracketSvg({
               width={podiumCenterW}
               height={34}
               rx={8}
-              fill={theme.goldColor}
+              fill={champAccent}
             />
             <text
               x={podiumCenterX + podiumCenterW / 2}
               y={champTopY + 23}
               textAnchor="middle"
-              fill={isDarkCanvas ? "#1a1100" : "#ffffff"}
+              fill="#ffffff"
               fontFamily={TITLE_FONT}
               fontSize={16}
               fontWeight={900}
@@ -627,7 +633,7 @@ export function BracketSvg({
                 x={podiumCenterX + podiumCenterW / 2}
                 y={champTopY + 106}
                 textAnchor="middle"
-                fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                fill={champNameColor}
                 fontFamily={TITLE_FONT}
                 fontSize={fitPodiumFontSize(champNameLines[0], 40, 18, podiumCenterW - 20)}
                 fontWeight={900}
@@ -641,7 +647,7 @@ export function BracketSvg({
                   x={podiumCenterX + podiumCenterW / 2}
                   y={champTopY + 86}
                   textAnchor="middle"
-                  fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                  fill={champNameColor}
                   fontFamily={TITLE_FONT}
                   fontSize={fitPodiumFontSize(champNameLines[0], 26, 15, podiumCenterW - 18)}
                   fontWeight={900}
@@ -652,7 +658,7 @@ export function BracketSvg({
                   x={podiumCenterX + podiumCenterW / 2}
                   y={champTopY + 120}
                   textAnchor="middle"
-                  fill={isDarkCanvas ? "#fef3c7" : theme.rankValueColor}
+                  fill={champNameColor}
                   fontFamily={TITLE_FONT}
                   fontSize={fitPodiumFontSize(champNameLines[1], 26, 15, podiumCenterW - 18)}
                   fontWeight={900}
@@ -665,7 +671,7 @@ export function BracketSvg({
               x={podiumCenterX + podiumCenterW / 2}
               y={podiumBaseY - 22}
               textAnchor="middle"
-              fill={theme.goldColor}
+              fill={champSubColor}
               fontFamily={MONO_STACK}
               fontSize={12.5}
               fontWeight={800}
@@ -1047,6 +1053,28 @@ export function BracketSvg({
           </g>
         )}
 
+        {/* Editorial Bottom Divider + Watermark */}
+        <line
+          x1={44}
+          y1={height - 40}
+          x2={width - 44}
+          y2={height - 40}
+          stroke={theme.slotBorder}
+          strokeWidth={1}
+        />
+        {display.watermark && (
+          <text
+            x={width - 44}
+            y={height - 18}
+            textAnchor="end"
+            fill={theme.watermarkColor}
+            fontFamily={MONO_STACK}
+            fontSize={12.5}
+            fontWeight={600}
+          >
+            {display.watermark}
+          </text>
+        )}
       </svg>
     );
   }
@@ -1066,7 +1094,7 @@ export function BracketSvg({
     980,
     padX * 2 + totalRounds * colWidth + (totalRounds - 1) * colGap
   );
-  const height = topHeaderH + r0Count * baseRowPitch + 42;
+  const height = topHeaderH + r0Count * baseRowPitch + 72;
 
   const roundX = (r: number) => padX + r * (colWidth + colGap);
   const matchCenterY = (r: number, pos: number): number => {
@@ -1141,25 +1169,27 @@ export function BracketSvg({
         const runnerW = Math.round(barW * 0.24);
         const thirdW = barW - champW - runnerW - 20;
         const barY = 92;
+        const champAccentH = isDarkH ? "#e11d48" : "#c8102e";
+        const runnerAccentH = isDarkH ? "#f59e0b" : "#eab308";
         return (
           <g data-testid="bracket-podium-honor-board">
-            {/* Champion Largest Hero Block */}
+            {/* Champion Largest Hero Block (Red) */}
             <rect
               x={padX}
               y={barY}
               width={champW}
               height={66}
               rx={8}
-              fill={isDarkH ? "#2a1b04" : "#fffbeb"}
-              stroke={theme.goldColor}
+              fill={isDarkH ? "#2a0b12" : "#fef2f2"}
+              stroke={champAccentH}
               strokeWidth={2}
             />
-            <rect x={padX + 12} y={barY + 10} width={56} height={20} rx={4} fill={theme.goldColor} />
+            <rect x={padX + 12} y={barY + 10} width={56} height={20} rx={4} fill={champAccentH} />
             <text
               x={padX + 40}
               y={barY + 24}
               textAnchor="middle"
-              fill={isDarkH ? "#1a1100" : "#ffffff"}
+              fill="#ffffff"
               fontSize={12}
               fontWeight={900}
             >
@@ -1168,7 +1198,7 @@ export function BracketSvg({
             <text
               x={padX + 80}
               y={barY + 46}
-              fill={isDarkH ? "#fef3c7" : theme.rankValueColor}
+              fill={isDarkH ? "#fff1f2" : "#7f1d1d"}
               fontFamily={TITLE_FONT}
               fontSize={fitPodiumFontSize(rankings.champion ?? "待定", 28, 16, champW - 92)}
               fontWeight={900}
@@ -1176,21 +1206,21 @@ export function BracketSvg({
               {rankings.champion ?? "待定"}
             </text>
 
-            {/* Runner-up */}
+            {/* Runner-up (Yellow) */}
             <rect
               x={padX + champW + 10}
               y={barY + 6}
               width={runnerW}
               height={60}
               rx={8}
-              fill={isDarkH ? "#0f243d" : "#f1f5f9"}
-              stroke={theme.silverColor}
-              strokeWidth={1.4}
+              fill={isDarkH ? "#2a1c04" : "#fefce8"}
+              stroke={runnerAccentH}
+              strokeWidth={1.6}
             />
             <text
               x={padX + champW + 22}
               y={barY + 26}
-              fill={theme.silverColor}
+              fill={runnerAccentH}
               fontSize={12}
               fontWeight={800}
             >
@@ -1199,7 +1229,7 @@ export function BracketSvg({
             <text
               x={padX + champW + 22}
               y={barY + 54}
-              fill={theme.rankValueColor}
+              fill={isDarkH ? "#fef3c7" : theme.rankValueColor}
               fontFamily={TITLE_FONT}
               fontSize={fitPodiumFontSize(rankings.runnerUp ?? "待定", 22, 14, runnerW - 24)}
               fontWeight={800}
@@ -1431,6 +1461,19 @@ export function BracketSvg({
         );
       })}
 
+      {display.watermark && (
+        <text
+          x={width - 24}
+          y={height - 18}
+          textAnchor="end"
+          fill={theme.watermarkColor}
+          fontFamily={MONO_STACK}
+          fontSize={12.5}
+          fontWeight={600}
+        >
+          {display.watermark}
+        </text>
+      )}
     </svg>
   );
 }

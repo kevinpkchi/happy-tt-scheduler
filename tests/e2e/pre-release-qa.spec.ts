@@ -476,11 +476,13 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     });
     expect(advDeleteRes.status()).toBe(403);
 
-    // Pin tournament to homepage -> verify pinned showcase is visible publicly (even when logged out!)
+    // Pin tournament to homepage -> verify pinned showcase is visible publicly (clean header without 置頂分享賽況 / 已完成 badges)
     await page.getByTestId(`pin-btn-${createdSlug}`).click();
     await expect(page.getByTestId(`tournament-pinned-badge-${createdSlug}`)).toBeVisible();
     await expect(page.getByTestId("home-pinned-tournament-card")).toBeVisible();
     await expect(page.getByTestId("home-pinned-tournament-card")).toContainText("後台管理實測賽");
+    await expect(page.getByTestId("home-pinned-tournament-card")).not.toContainText("置頂分享賽況");
+    await expect(page.getByTestId("home-pinned-tournament-card")).not.toContainText("已完成");
 
     // Archive tournament -> moves into "已封存的比賽清單" & automatically unpins
     await page.getByTestId(`archive-btn-${createdSlug}`).click();

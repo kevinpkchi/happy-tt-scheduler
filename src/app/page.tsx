@@ -152,7 +152,6 @@ export default async function HomePage({
             <PinnedTournamentCard
               slug={activePinned.slug}
               data={activePinned.data}
-              isCompleted={pinnedStatus.completed}
               champion={pinnedStatus.champion}
             />
           ) : (
