@@ -1,16 +1,31 @@
 import { NextResponse } from "next/server";
-import { isSuperAdminRequest } from "@/lib/auth";
+import { getAuthContext, OWNER_ADMIN_EMAIL } from "@/lib/auth";
 import { dbGetSystemConfig, dbSaveSystemConfig } from "@/lib/db";
 import { SystemSettingsSchema } from "@/types/tournament";
 
 export const dynamic = "force-dynamic";
 
+async function requireOwnerAdmin() {
+  const ctx = await getAuthContext();
+  if (!ctx.user) {
+    return NextResponse.json(
+      { error: "未登入：請先使用管理員 Google 帳號登入" },
+      { status: 401 }
+    );
+  }
+  if (!ctx.isAdmin) {
+    return NextResponse.json(
+      { error: `權限不足：僅限管理員（${OWNER_ADMIN_EMAIL}）存取` },
+      { status: 403 }
+    );
+  }
+  return null;
+}
+
 export async function GET() {
   try {
-    const authed = await isSuperAdminRequest();
-    if (!authed) {
-      return NextResponse.json({ error: "未授權：請先登入管理後台" }, { status: 401 });
-    }
+    const denied = await requireOwnerAdmin();
+    if (denied) return denied;
 
     const cfg = await dbGetSystemConfig();
     return NextResponse.json({
@@ -25,13 +40,21 @@ export async function GET() {
 
 export async function PUT(req: Request) {
   try {
-    const authed = await isSuperAdminRequest();
-    if (!authed) {
-      return NextResponse.json({ error: "未授權：請先登入管理後台" }, { status: 401 });
-    }
+    const denied = await requireOwnerAdmin();
+    if (denied) return denied;
 
     const body = await req.json();
-    const parsed = SystemSettingsSchema.safeParse(body?.settings ?? body);
+    const current = await dbGetSystemConfig();
+    const incoming = body?.settings ?? body;
+    const mergedRaw = {
+      ...incoming,
+      advancedUsers:
+        incoming?.advancedUsers !== undefined
+          ? incoming.advancedUsers
+          : current.settings.advancedUsers,
+    };
+
+    const parsed = SystemSettingsSchema.safeParse(mergedRaw);
     if (!parsed.success) {
       return NextResponse.json(
         { error: parsed.error.issues[0]?.message ?? "系統設定格式不正確" },

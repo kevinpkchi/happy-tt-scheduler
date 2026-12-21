@@ -34,6 +34,8 @@ export default defineConfig({
     env: {
       ...process.env,
       NODE_ENV: "production",
+      QA_TEST_AUTH: "1",
+      VERCEL: "",
       TT_LOCAL_STORE_PATH: E2E_STORE,
       DATABASE_URL: "",
       POSTGRES_URL: "",

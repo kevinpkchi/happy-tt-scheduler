@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import {
   ShieldCheck,
-  Lock,
   LogOut,
   RefreshCw,
   Eye,
@@ -29,8 +28,15 @@ import {
   ArrowUp,
   ArrowDown,
   GripVertical,
+  Users,
+  UserPlus,
+  Crown,
 } from "lucide-react";
-import { DEFAULT_SYSTEM_SETTINGS, SystemSettings } from "@/types/tournament";
+import {
+  AdvancedUserEntry,
+  DEFAULT_SYSTEM_SETTINGS,
+  SystemSettings,
+} from "@/types/tournament";
 import { ClubSealLogo } from "@/components/ClubSealLogo";
 import { AppearanceControls } from "@/components/AppearanceControls";
 import { AppFooter } from "@/components/AppFooter";
@@ -54,24 +60,29 @@ interface AdminSessionRow {
 
 interface AdminDashboardProps {
   initialAuthenticated: boolean;
-  initialConfigured: boolean;
+  initialUser: { email: string; name: string; picture?: string } | null;
+  ownerEmail: string;
+  oauthConfigured: boolean;
 }
 
-type AdminTab = "sessions" | "settings" | "security";
+type AdminTab = "users" | "sessions" | "settings";
 
 export function AdminDashboard({
   initialAuthenticated,
-  initialConfigured,
+  initialUser,
+  ownerEmail,
+  oauthConfigured,
 }: AdminDashboardProps) {
   const router = useRouter();
   const [authenticated, setAuthenticated] = useState(initialAuthenticated);
-  const [configured] = useState(initialConfigured);
-  const [activeTab, setActiveTab] = useState<AdminTab>("sessions");
+  const [currentUser, setCurrentUser] = useState(initialUser);
+  const [activeTab, setActiveTab] = useState<AdminTab>("users");
 
-  // Login state
-  const [loginPwd, setLoginPwd] = useState("");
-  const [loginError, setLoginError] = useState<string | null>(null);
-  const [loginLoading, setLoginLoading] = useState(false);
+  // Advanced users state
+  const [advancedUsers, setAdvancedUsers] = useState<AdvancedUserEntry[]>([]);
+  const [newAdvEmail, setNewAdvEmail] = useState("");
+  const [newAdvNote, setNewAdvNote] = useState("");
+  const [savingUser, setSavingUser] = useState(false);
 
   // Sessions state
   const [sessions, setSessions] = useState<AdminSessionRow[]>([]);
@@ -97,11 +108,6 @@ export function AdminDashboard({
   const [savingSettings, setSavingSettings] = useState(false);
   const [toast, setToast] = useState<{ ok: boolean; text: string } | null>(null);
 
-  // Change admin password state
-  const [curAdminPwd, setCurAdminPwd] = useState("");
-  const [newAdminPwd, setNewAdminPwd] = useState("");
-  const [changingAdminPwd, setChangingAdminPwd] = useState(false);
-
   const showToast = (ok: boolean, text: string) => {
     setToast({ ok, text });
     setTimeout(() => setToast(null), 3200);
@@ -110,11 +116,17 @@ export function AdminDashboard({
   const loadAdminData = useCallback(async () => {
     setLoadingSessions(true);
     try {
-      const [sRes, cfgRes] = await Promise.all([
+      const [sRes, cfgRes, uRes] = await Promise.all([
         fetch("/api/admin/sessions", { cache: "no-store" }),
         fetch("/api/admin/settings", { cache: "no-store" }),
+        fetch("/api/admin/users", { cache: "no-store" }),
       ]);
-      if (sRes.status === 401 || cfgRes.status === 401) {
+      if (
+        sRes.status === 401 ||
+        sRes.status === 403 ||
+        cfgRes.status === 401 ||
+        cfgRes.status === 403
+      ) {
         setAuthenticated(false);
         return;
       }
@@ -126,6 +138,13 @@ export function AdminDashboard({
         const cfgJson = await cfgRes.json();
         if (cfgJson.settings) {
           setSettings(cfgJson.settings);
+          setAdvancedUsers(cfgJson.settings.advancedUsers ?? []);
+        }
+      }
+      if (uRes.ok) {
+        const uJson = await uRes.json();
+        if (Array.isArray(uJson.advancedUsers)) {
+          setAdvancedUsers(uJson.advancedUsers);
         }
       }
     } catch {
@@ -141,34 +160,66 @@ export function AdminDashboard({
     }
   }, [authenticated, loadAdminData]);
 
-  const handleLogin = async (e: React.FormEvent) => {
+  const handleAddAdvancedUser = async (e: React.FormEvent) => {
     e.preventDefault();
-    setLoginError(null);
-    setLoginLoading(true);
+    const email = newAdvEmail.trim().toLowerCase();
+    if (!email) return;
+    setSavingUser(true);
     try {
-      const res = await fetch("/api/admin/auth", {
+      const res = await fetch("/api/admin/users", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: loginPwd }),
+        body: JSON.stringify({ email, note: newAdvNote.trim() }),
       });
       const json = await res.json();
       if (!res.ok) {
-        setLoginError(json.error || "管理密碼錯誤");
+        showToast(false, json.error || "新增進階使用者失敗");
         return;
       }
-      setLoginPwd("");
-      setAuthenticated(true);
+      setAdvancedUsers(json.advancedUsers ?? []);
+      setSettings((prev) => ({ ...prev, advancedUsers: json.advancedUsers ?? [] }));
+      setNewAdvEmail("");
+      setNewAdvNote("");
+      showToast(true, `已授權 ${email} 為進階使用者！`);
     } catch {
-      setLoginError("網路連線異常，請稍後再試");
+      showToast(false, "網路連線異常，請稍後再試");
     } finally {
-      setLoginLoading(false);
+      setSavingUser(false);
+    }
+  };
+
+  const handleRemoveAdvancedUser = async (email: string) => {
+    if (!window.confirm(`確定要移除「${email}」的進階使用者權限嗎？`)) {
+      return;
+    }
+    setSavingUser(true);
+    try {
+      const res = await fetch("/api/admin/users", {
+        method: "DELETE",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        showToast(false, json.error || "移除進階使用者失敗");
+        return;
+      }
+      setAdvancedUsers(json.advancedUsers ?? []);
+      setSettings((prev) => ({ ...prev, advancedUsers: json.advancedUsers ?? [] }));
+      showToast(true, `已移除 ${email} 的進階權限`);
+    } catch {
+      showToast(false, "網路連線異常，請稍後再試");
+    } finally {
+      setSavingUser(false);
     }
   };
 
   const handleLogout = async () => {
-    await fetch("/api/admin/auth", { method: "DELETE" });
+    await fetch("/api/auth/logout", { method: "POST" });
     setAuthenticated(false);
+    setCurrentUser(null);
     setSessions([]);
+    window.location.href = "/";
   };
 
   const handleImpersonateEdit = async (slug: string) => {
@@ -390,33 +441,6 @@ export function AdminDashboard({
     }
   };
 
-  const handleChangeAdminPassword = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setChangingAdminPwd(true);
-    try {
-      const res = await fetch("/api/admin/auth", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          currentPassword: curAdminPwd,
-          newPassword: newAdminPwd,
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok) {
-        showToast(false, json.error || "更改後台密碼失敗");
-        return;
-      }
-      setCurAdminPwd("");
-      setNewAdminPwd("");
-      showToast(true, "後台管理密碼已更新！舊登入工作階段已自動失效。");
-    } catch {
-      showToast(false, "網路連線異常");
-    } finally {
-      setChangingAdminPwd(false);
-    }
-  };
-
   const handleCopy = async (key: string, text: string) => {
     try {
       await navigator.clipboard.writeText(text);
@@ -444,16 +468,17 @@ export function AdminDashboard({
   );
 
   // =========================================================================
-  // LOGIN GATE VIEW
+  // GOOGLE SSO OWNER-ONLY GATE VIEW (kevinpkchi@gmail.com ONLY)
   // =========================================================================
   if (!authenticated) {
+    const isWrongAccount = Boolean(currentUser);
     return (
       <div className="min-h-screen flex flex-col bg-surface text-on-surface">
-        <header className="border-b border-outline-variant bg-surface-container-low">
-          <div className="max-w-[1200px] mx-auto px-5 sm:px-8 h-14 flex items-center justify-between gap-4">
-            <Link href="/" className="flex items-center gap-2.5">
+        <header className="sticky top-safe z-30 border-b border-outline-variant bg-surface-container-low">
+          <div className="max-w-[1200px] mx-auto px-3.5 sm:px-8 min-h-14 py-2 flex items-center justify-between gap-3">
+            <Link href="/" className="flex items-center gap-2.5 min-w-0">
               <ClubSealLogo size="sm" />
-              <span className="font-display font-extrabold text-base text-on-surface">
+              <span className="font-display font-extrabold text-[15px] sm:text-base text-on-surface truncate">
                 快樂小周末賽程助手
               </span>
             </Link>
@@ -461,66 +486,96 @@ export function AdminDashboard({
           </div>
         </header>
 
-        <main className="flex-1 flex items-center justify-center p-5">
-          <div className="w-full max-w-md rounded-lg border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden">
-            <div className="px-6 py-5 bg-primary text-on-primary flex items-center gap-3">
-              <div className="p-2 rounded bg-primary-container">
+        <main className="flex-1 flex items-center justify-center p-4 sm:p-5">
+          <div className="w-full max-w-md rounded-xl border border-outline-variant bg-surface-container-lowest paper-shadow overflow-hidden">
+            <div className="px-5 sm:px-6 py-5 bg-primary text-on-primary flex items-center gap-3">
+              <div className="p-2 rounded bg-primary-container shrink-0">
                 <ShieldCheck className="w-5 h-5" />
               </div>
-              <div>
+              <div className="min-w-0">
                 <h1 className="font-display font-extrabold text-lg">
-                  系統管理後台登入
+                  {isWrongAccount ? "存取被拒絕（403）" : "系統管理後台登入"}
                 </h1>
-                <p className="text-xs text-on-primary-container/85">
-                  僅限系統管理員管理賽事 Session 與全站設定
+                <p className="text-xs text-on-primary-container/85 truncate">
+                  僅限管理員 {ownerEmail} 存取
                 </p>
               </div>
             </div>
 
-            <form onSubmit={handleLogin} className="p-6 space-y-4">
-              {!configured && (
+            <div className="p-5 sm:p-6 space-y-4">
+              {!oauthConfigured && (
                 <div className="flex items-start gap-2 rounded bg-error-container border border-error/30 p-3 text-xs text-on-error-container">
                   <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5 text-error" />
                   <span>
-                    雲端尚未設定 <code>ADMIN_PASSWORD</code> 環境變數，請先於 Vercel 專案設定後重新部署。
+                    雲端尚未設定 <code>GOOGLE_CLIENT_ID</code> / <code>GOOGLE_CLIENT_SECRET</code> 環境變數。
                   </span>
                 </div>
               )}
 
-              <label className="flex flex-col gap-1.5">
-                <span className="text-xs font-semibold text-on-surface">
-                  後台管理密碼
-                </span>
-                <div className="relative flex items-center">
-                  <Lock className="w-4 h-4 text-on-surface-variant absolute left-3 pointer-events-none" />
-                  <input
-                    type="password"
-                    required
-                    autoFocus
-                    value={loginPwd}
-                    onChange={(e) => setLoginPwd(e.target.value)}
-                    placeholder="請輸入後台管理密碼..."
-                    className="w-full rounded border border-outline-variant bg-surface-container-low pl-9 pr-3.5 py-2.5 text-sm text-on-surface focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-                  />
+              {isWrongAccount && currentUser ? (
+                <div
+                  data-testid="admin-forbidden-notice"
+                  className="rounded-lg bg-error-container border border-error/30 p-4 space-y-2 text-xs text-on-error-container"
+                >
+                  <div className="font-bold text-sm flex items-center gap-1.5">
+                    <AlertTriangle className="w-4 h-4 text-error shrink-0" />
+                    此帳號無管理後台權限
+                  </div>
+                  <p className="leading-relaxed">
+                    您目前登入的 Google 帳號為{" "}
+                    <code className="px-1.5 py-0.5 rounded bg-black/20 font-mono">
+                      {currentUser.email}
+                    </code>
+                    。系統管理後台僅限專屬管理員（<code>{ownerEmail}</code>）進入。
+                  </p>
                 </div>
-              </label>
-
-              {loginError && (
-                <div className="flex items-center gap-2 rounded bg-error-container border border-error/30 px-3 py-2 text-xs font-semibold text-on-error-container">
-                  <AlertTriangle className="w-4 h-4 shrink-0 text-error" />
-                  <span>{loginError}</span>
-                </div>
+              ) : (
+                <p className="text-xs sm:text-sm text-on-surface-variant leading-relaxed">
+                  請使用管理員專屬 Google 帳號（
+                  <code className="px-1.5 py-0.5 rounded bg-surface-container text-on-surface font-mono">
+                    {ownerEmail}
+                  </code>
+                  ）登入，以管理進階使用者名單、全部賽事 Session 與首頁跑馬燈設定。
+                </p>
               )}
 
-              <button
-                type="submit"
-                disabled={loginLoading || !loginPwd}
-                className="w-full py-2.5 rounded bg-primary text-on-primary hover:bg-primary-container text-sm font-bold transition-colors disabled:opacity-50"
+              <a
+                href="/api/auth/google?next=/admin"
+                data-testid="admin-google-login-btn"
+                className="w-full inline-flex items-center justify-center gap-2.5 py-3 px-4 min-h-11 rounded-lg bg-white text-[#1f1f1f] hover:bg-slate-100 border border-slate-300 text-sm font-bold shadow-sm transition-colors whitespace-nowrap"
               >
-                {loginLoading ? "驗證中..." : "登入系統管理後台"}
-              </button>
+                <svg className="w-4 h-4 shrink-0" viewBox="0 0 24 24" aria-hidden="true">
+                  <path
+                    fill="#4285F4"
+                    d="M23.49 12.27c0-.79-.07-1.54-.2-2.27H12v4.51h6.47c-.29 1.48-1.14 2.73-2.4 3.58v3h3.86c2.26-2.09 3.56-5.17 3.56-8.82z"
+                  />
+                  <path
+                    fill="#34A853"
+                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.86-3c-1.08.72-2.45 1.16-4.07 1.16-3.13 0-5.78-2.11-6.73-4.96H1.29v3.09C3.26 21.3 7.31 24 12 24z"
+                  />
+                  <path
+                    fill="#FBBC05"
+                    d="M5.27 14.29c-.25-.72-.38-1.49-.38-2.29s.14-1.57.38-2.29V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.98-3.09z"
+                  />
+                  <path
+                    fill="#EA4335"
+                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.98 3.09c.95-2.85 3.6-4.96 6.73-4.96z"
+                  />
+                </svg>
+                <span>{isWrongAccount ? "切換管理員 Google 帳號" : "使用管理員 Google 帳號登入"}</span>
+              </a>
 
-              <div className="pt-2 text-center">
+              <div className="pt-1 flex items-center justify-center gap-4">
+                {isWrongAccount && (
+                  <button
+                    type="button"
+                    onClick={() => void handleLogout()}
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-error hover:underline"
+                  >
+                    <LogOut className="w-3.5 h-3.5" />
+                    登出目前帳號
+                  </button>
+                )}
                 <Link
                   href="/"
                   className="inline-flex items-center gap-1 text-xs font-semibold text-on-surface-variant hover:text-primary"
@@ -529,7 +584,7 @@ export function AdminDashboard({
                   返回首頁
                 </Link>
               </div>
-            </form>
+            </div>
           </div>
         </main>
 
@@ -598,6 +653,11 @@ export function AdminDashboard({
           >
             {[
               {
+                id: "users" as AdminTab,
+                label: `進階使用者權限 (${advancedUsers.length + 1})`,
+                icon: Users,
+              },
+              {
                 id: "sessions" as AdminTab,
                 label: `全部賽事 Session (${sessions.length})`,
                 icon: Database,
@@ -606,11 +666,6 @@ export function AdminDashboard({
                 id: "settings" as AdminTab,
                 label: "系統功能開關與查詢頻率",
                 icon: SlidersHorizontal,
-              },
-              {
-                id: "security" as AdminTab,
-                label: "後台密碼安全",
-                icon: KeyRound,
               },
             ].map((t) => {
               const Icon = t.icon;
@@ -658,6 +713,12 @@ export function AdminDashboard({
         {/* KPI Summary Strip */}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
+            <div className="text-xs text-on-surface-variant">進階使用者數（含管理員）</div>
+            <div className="font-mono text-2xl font-black text-secondary mt-1 tabular-nums">
+              {advancedUsers.length + 1}
+            </div>
+          </div>
+          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
             <div className="text-xs text-on-surface-variant">雲端賽事總數</div>
             <div className="font-mono text-2xl font-black text-on-surface mt-1 tabular-nums">
               {sessions.length}
@@ -665,14 +726,8 @@ export function AdminDashboard({
           </div>
           <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
             <div className="text-xs text-on-surface-variant">累計參賽選手數</div>
-            <div className="font-mono text-2xl font-black text-secondary mt-1 tabular-nums">
+            <div className="font-mono text-2xl font-black text-primary mt-1 tabular-nums">
               {totalParticipants}
-            </div>
-          </div>
-          <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
-            <div className="text-xs text-on-surface-variant">首頁 Live Preview</div>
-            <div className="font-display text-lg font-extrabold mt-1.5 text-primary">
-              {settings.showHomeLivePreview ? "開啟中" : "已隱藏"}
             </div>
           </div>
           <div className="rounded-lg border border-outline-variant bg-surface-container-lowest p-4 paper-shadow">
@@ -682,6 +737,125 @@ export function AdminDashboard({
             </div>
           </div>
         </div>
+
+        {/* TAB 1: ADVANCED USERS WHITELIST MANAGEMENT */}
+        {activeTab === "users" && (
+          <section className="max-w-3xl rounded-lg border border-outline-variant bg-surface-container-lowest p-4 sm:p-6 paper-shadow space-y-5">
+            <div>
+              <h2 className="font-display font-extrabold text-base sm:text-lg text-on-surface flex items-center gap-2">
+                <Users className="w-5 h-5 text-primary shrink-0" />
+                進階使用者白名單管理
+              </h2>
+              <p className="text-xs text-on-surface-variant mt-0.5 leading-relaxed">
+                名列此清單的 Google 帳號登入後即具備「建立賽事、安排賽程、即時記分、列印與匯出分組圖」等進階權限；其餘登入球友僅可瀏覽已建立賽事。
+              </p>
+            </div>
+
+            {/* Add Advanced User Form */}
+            <form
+              onSubmit={handleAddAdvancedUser}
+              className="rounded-lg border border-outline-variant bg-surface-container-low p-4 space-y-3"
+            >
+              <div className="text-xs font-bold text-on-surface flex items-center gap-1.5">
+                <UserPlus className="w-4 h-4 text-secondary" />
+                新增進階使用者（Google Email）
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+                <input
+                  type="email"
+                  required
+                  aria-label="進階使用者 Email"
+                  value={newAdvEmail}
+                  onChange={(e) => setNewAdvEmail(e.target.value)}
+                  placeholder="輸入 Google Email（例如：coach@gmail.com）"
+                  className="sm:col-span-6 rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+                <input
+                  type="text"
+                  maxLength={80}
+                  aria-label="進階使用者備註"
+                  value={newAdvNote}
+                  onChange={(e) => setNewAdvNote(e.target.value)}
+                  placeholder="備註姓名／職稱（選填，如：王教練）"
+                  className="sm:col-span-4 rounded border border-outline-variant bg-surface-container-lowest px-3 py-2 text-base sm:text-xs text-on-surface focus:outline-none focus:border-primary"
+                />
+                <button
+                  type="submit"
+                  disabled={savingUser || !newAdvEmail.trim()}
+                  className="sm:col-span-2 inline-flex items-center justify-center gap-1 px-3.5 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold whitespace-nowrap disabled:opacity-50"
+                >
+                  <Plus className="w-3.5 h-3.5 shrink-0" />
+                  授權加入
+                </button>
+              </div>
+            </form>
+
+            {/* Owner Admin Pinned Card + Approved Advanced Users List */}
+            <div className="space-y-2.5" data-testid="admin-advanced-users-list">
+              <div className="rounded-lg border-2 border-secondary/60 bg-secondary-container/25 px-4 py-3 flex flex-wrap items-center justify-between gap-2">
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Crown className="w-4 h-4 text-secondary shrink-0" />
+                    <span className="font-mono font-bold text-sm text-on-surface break-all">
+                      {ownerEmail}
+                    </span>
+                    <span className="px-2 py-0.5 rounded-full bg-primary text-on-primary text-[10px] font-bold whitespace-nowrap">
+                      系統管理員（永久進階）
+                    </span>
+                  </div>
+                  <div className="text-[11px] text-on-surface-variant mt-0.5">
+                    唯一可進入 /admin 管理後台之帳號，永久保有完整系統權限
+                  </div>
+                </div>
+              </div>
+
+              {advancedUsers.length === 0 ? (
+                <div className="rounded-lg border border-dashed border-outline-variant bg-surface-container-low/50 p-6 text-center text-xs text-on-surface-variant">
+                  目前尚未新增其他進階使用者。請於上方輸入球友或幹部的 Google Email 立即開通權限。
+                </div>
+              ) : (
+                advancedUsers.map((entry) => (
+                  <div
+                    key={entry.email}
+                    data-testid={`advanced-user-row-${entry.email}`}
+                    className="rounded-lg border border-outline-variant bg-surface-container-low px-4 py-3 flex flex-wrap items-center justify-between gap-3"
+                  >
+                    <div className="min-w-0 space-y-0.5">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-mono font-bold text-sm text-on-surface break-all">
+                          {entry.email}
+                        </span>
+                        <span className="px-2 py-0.5 rounded-full bg-secondary text-on-secondary text-[10px] font-bold whitespace-nowrap">
+                          進階使用者
+                        </span>
+                        {entry.note && (
+                          <span className="text-xs font-semibold text-tertiary">
+                            {entry.note}
+                          </span>
+                        )}
+                      </div>
+                      {entry.addedAt && (
+                        <div className="font-mono text-[11px] text-on-surface-variant tabular-nums">
+                          開通時間：{new Date(entry.addedAt).toLocaleString("zh-TW")}
+                        </div>
+                      )}
+                    </div>
+
+                    <button
+                      type="button"
+                      disabled={savingUser}
+                      onClick={() => void handleRemoveAdvancedUser(entry.email)}
+                      className="inline-flex items-center gap-1 px-3 py-1.5 min-h-8 rounded border border-error/40 bg-error-container text-on-error-container hover:opacity-90 text-xs font-bold whitespace-nowrap shrink-0 disabled:opacity-50"
+                    >
+                      <Trash2 className="w-3.5 h-3.5 shrink-0" />
+                      移除權限
+                    </button>
+                  </div>
+                ))
+              )}
+            </div>
+          </section>
+        )}
 
         {/* TAB 1: SESSIONS LIST */}
         {activeTab === "sessions" && (
@@ -1442,50 +1616,6 @@ export function AdminDashboard({
                 {savingSettings ? "儲存中..." : "儲存系統功能設定"}
               </button>
             </div>
-          </form>
-        )}
-
-        {/* TAB 3: ADMIN PASSWORD SECURITY */}
-        {activeTab === "security" && (
-          <form
-            onSubmit={handleChangeAdminPassword}
-            className="max-w-xl rounded-lg border border-outline-variant bg-surface-container-lowest p-6 paper-shadow space-y-4"
-          >
-            <div className="flex items-center gap-2">
-              <KeyRound className="w-5 h-5 text-primary" />
-              <h2 className="font-display font-extrabold text-lg text-on-surface">
-                修改系統管理後台密碼
-              </h2>
-            </div>
-            <p className="text-xs text-on-surface-variant leading-relaxed">
-              修改後將以 scrypt 雜湊儲存於雲端設定並優先於環境變數生效，同時自動登出其他已登入裝置。
-            </p>
-            <div className="space-y-3">
-              <input
-                type="password"
-                required
-                value={curAdminPwd}
-                onChange={(e) => setCurAdminPwd(e.target.value)}
-                placeholder="目前後台管理密碼"
-                className="w-full rounded border border-outline-variant bg-surface-container-low px-3.5 py-2 text-sm text-on-surface"
-              />
-              <input
-                type="password"
-                required
-                minLength={6}
-                value={newAdminPwd}
-                onChange={(e) => setNewAdminPwd(e.target.value)}
-                placeholder="新後台管理密碼（至少 6 碼）"
-                className="w-full rounded border border-outline-variant bg-surface-container-low px-3.5 py-2 text-sm text-on-surface"
-              />
-            </div>
-            <button
-              type="submit"
-              disabled={changingAdminPwd}
-              className="px-5 py-2 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-bold disabled:opacity-50"
-            >
-              {changingAdminPwd ? "更新中..." : "更新後台管理密碼"}
-            </button>
           </form>
         )}
       </main>

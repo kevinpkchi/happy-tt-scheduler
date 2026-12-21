@@ -186,6 +186,8 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "決賽賽程圖（PNG / JPG）、選手分組圖（PNG）、分組循環積分圖（PNG）與 QR Code 海報產生後，改為留在原頁面開啟「圖片預覽與分享視窗」（不再跳離至裸圖檔頁面）。",
       "手機與 PWA 裝置產生圖片後會自動呼叫系統原生分享選單（Web Share API，可直接傳送 LINE、AirDrop 或存入相簿），視窗內圖片亦支援原生長按儲存／分享，並提供一鍵複製圖片與下載圖檔按鈕。",
       "全面適配 iPhone 動態島（Dynamic Island）與橫向／底部安全區域：加入頂端狀態列固定保護層、全站頁首安全區吸頂偏移（捲動時亦不被動態島遮蔽），以及所有全螢幕彈窗與大螢幕看板的安全區留白。",
+      "全新首頁與 Google SSO 登入系統上線（專屬 Google Cloud Console 專案與 OAuth 2.0 PKCE 認證）：首頁展示大尺寸俱樂部 Logo、公告跑馬燈與 LIVE PREVIEW；登入後顯示已建立賽事清單，並依權限區分「一般球友」與「進階使用者（可建立與安排賽程、編輯比分及列印匯出分組圖）」。",
+      "系統管理後台（/admin）全面升級為僅限專屬管理員（kevinpkchi@gmail.com）透過 Google SSO 進入，新增「進階使用者白名單管理（新增／移除 Email 與備註）」，並同步新增 /privacy 隱私權政策頁。",
     ],
   },
   {

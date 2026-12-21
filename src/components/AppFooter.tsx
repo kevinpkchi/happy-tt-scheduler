@@ -21,6 +21,12 @@ export function AppFooter() {
               功能說明與更新日誌
             </Link>
             <Link
+              href="/privacy"
+              className="text-on-surface-variant/85 hover:text-primary hover:underline whitespace-nowrap"
+            >
+              隱私權政策
+            </Link>
+            <Link
               href="/admin"
               className="text-on-surface-variant/85 hover:text-primary hover:underline whitespace-nowrap"
             >

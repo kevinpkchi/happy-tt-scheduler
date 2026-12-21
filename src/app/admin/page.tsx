@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
-import { isAdminPasswordConfigured, isSuperAdminRequest } from "@/lib/auth";
+import {
+  getAuthContext,
+  isGoogleOAuthConfigured,
+  OWNER_ADMIN_EMAIL,
+} from "@/lib/auth";
 import { AdminDashboard } from "@/components/AdminDashboard";
 
 export const dynamic = "force-dynamic";
@@ -10,15 +14,22 @@ export const metadata: Metadata = {
 };
 
 export default async function AdminPage() {
-  const [authenticated, configured] = await Promise.all([
-    isSuperAdminRequest(),
-    isAdminPasswordConfigured(),
-  ]);
+  const ctx = await getAuthContext();
 
   return (
     <AdminDashboard
-      initialAuthenticated={authenticated}
-      initialConfigured={configured}
+      initialAuthenticated={ctx.isAdmin}
+      initialUser={
+        ctx.user
+          ? {
+              email: ctx.user.email,
+              name: ctx.user.name,
+              picture: ctx.user.picture,
+            }
+          : null
+      }
+      ownerEmail={OWNER_ADMIN_EMAIL}
+      oauthConfigured={isGoogleOAuthConfigured()}
     />
   );
 }

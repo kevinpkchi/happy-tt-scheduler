@@ -52,6 +52,8 @@ interface TournamentWorkspaceProps {
   slug: string;
   initialData: TournamentData;
   initialCanEdit: boolean;
+  isAdvancedUser?: boolean;
+  isSignedIn?: boolean;
   initialUpdatedAt: string;
   livePollIntervalSeconds?: number;
   enableAutoRefreshDefault?: boolean;
@@ -74,6 +76,8 @@ export function TournamentWorkspace({
   slug,
   initialData,
   initialCanEdit,
+  isAdvancedUser = false,
+  isSignedIn = false,
   initialUpdatedAt,
   livePollIntervalSeconds = 20,
   enableAutoRefreshDefault = true,
@@ -551,14 +555,16 @@ export function TournamentWorkspace({
               </div>
             )}
 
-            <button
-              type="button"
-              onClick={() => setShowQrModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <QrCode className="w-3.5 h-3.5 text-secondary shrink-0" />
-              <span>QR 海報</span>
-            </button>
+            {isAdvancedUser && (
+              <button
+                type="button"
+                onClick={() => setShowQrModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <QrCode className="w-3.5 h-3.5 text-secondary shrink-0" />
+                <span>QR 海報</span>
+              </button>
+            )}
 
             <button
               type="button"
@@ -578,14 +584,16 @@ export function TournamentWorkspace({
               )}
             </button>
 
-            <button
-              type="button"
-              onClick={() => setShowConfigModal(true)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-            >
-              <FileJson className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-              <span>Config</span>
-            </button>
+            {isAdvancedUser && (
+              <button
+                type="button"
+                onClick={() => setShowConfigModal(true)}
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+              >
+                <FileJson className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                <span>Config</span>
+              </button>
+            )}
 
             {canEdit ? (
               <>
@@ -607,7 +615,7 @@ export function TournamentWorkspace({
                   <span>編輯中</span>
                 </button>
               </>
-            ) : (
+            ) : isAdvancedUser ? (
               <button
                 type="button"
                 onClick={() => setShowUnlockModal(true)}
@@ -616,6 +624,22 @@ export function TournamentWorkspace({
                 <Lock className="w-3.5 h-3.5 shrink-0" />
                 <span>解鎖編輯</span>
               </button>
+            ) : !isSignedIn ? (
+              <a
+                href={`/api/auth/google?next=${encodeURIComponent(`/t/${slug}`)}`}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 min-h-8 rounded bg-secondary text-on-secondary hover:opacity-90 text-xs font-bold transition-opacity whitespace-nowrap shrink-0"
+              >
+                <Lock className="w-3.5 h-3.5 shrink-0" />
+                <span>進階登入</span>
+              </a>
+            ) : (
+              <span
+                title="僅限進階使用者編輯賽程與匯出列印分組圖"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 min-h-8 rounded border border-outline-variant bg-surface-container-low text-on-surface-variant text-xs font-semibold whitespace-nowrap shrink-0"
+              >
+                <Lock className="w-3 h-3 shrink-0" />
+                <span>公開檢視</span>
+              </span>
             )}
           </div>
         </div>
@@ -793,6 +817,7 @@ export function TournamentWorkspace({
             slug={slug}
             data={data}
             canEdit={canEdit}
+            canExport={isAdvancedUser}
             highlightParticipantId={highlightParticipantId}
             onChange={handleDataChange}
           />
@@ -802,6 +827,7 @@ export function TournamentWorkspace({
           <RosterAndGroupsPanel
             data={data}
             canEdit={canEdit}
+            canExport={isAdvancedUser}
             onChange={handleDataChange}
           />
         )}
@@ -810,6 +836,7 @@ export function TournamentWorkspace({
           <RoundRobinPanel
             data={data}
             canEdit={canEdit}
+            canExport={isAdvancedUser}
             highlightParticipantId={highlightParticipantId}
             onChange={handleDataChange}
             onJumpToBracket={() => setActiveTab("bracket")}

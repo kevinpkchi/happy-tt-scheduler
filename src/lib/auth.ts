@@ -375,9 +375,186 @@ export async function createSuperAdminToken(): Promise<string> {
 }
 
 export async function isSuperAdminRequest(): Promise<boolean> {
+  const ctx = await getAuthContext();
+  return ctx.isAdmin;
+}
+
+// ============================================================================
+// Google OAuth 2.0 SSO Session & Role-Based Access Control
+// ============================================================================
+export const OWNER_ADMIN_EMAIL = "kevinpkchi@gmail.com";
+export const USER_SESSION_COOKIE_NAME = "tt_user_session";
+export const OAUTH_STATE_COOKIE_NAME = "tt_oauth_state";
+const USER_SESSION_TTL_SECONDS = 60 * 60 * 24 * 14; // 14 days
+
+export interface UserSession {
+  email: string;
+  name: string;
+  picture?: string;
+  exp: number;
+}
+
+export interface AuthContext {
+  user: UserSession | null;
+  isAdmin: boolean;
+  isAdvanced: boolean;
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+export function isOwnerAdminEmail(email?: string | null): boolean {
+  if (!email) return false;
+  return normalizeEmail(email) === OWNER_ADMIN_EMAIL;
+}
+
+export function isGoogleOAuthConfigured(): boolean {
+  return Boolean(
+    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()
+  );
+}
+
+export function signUserSessionToken(user: {
+  email: string;
+  name: string;
+  picture?: string;
+}): string {
+  const payload: UserSession = {
+    email: normalizeEmail(user.email),
+    name: user.name.trim() || normalizeEmail(user.email).split("@")[0] || "球友",
+    picture: user.picture?.trim() || undefined,
+    exp: Math.floor(Date.now() / 1000) + USER_SESSION_TTL_SECONDS,
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`user:${encoded}`)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyUserSessionToken(
+  token: string | undefined
+): UserSession | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`user:${encoded}`)
+    .digest("base64url");
+
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf-8")
+    ) as UserSession;
+    if (!payload.email || typeof payload.email !== "string") return null;
+    if (!payload.exp || payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return {
+      email: normalizeEmail(payload.email),
+      name: payload.name || payload.email,
+      picture: payload.picture,
+      exp: payload.exp,
+    };
+  } catch {
+    return null;
+  }
+}
+
+export async function getCurrentUserSession(): Promise<UserSession | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get(ADMIN_COOKIE_NAME)?.value;
-  if (!token) return false;
-  const fp = await getAdminPasswordFingerprint();
-  return verifyAdminToken(token, fp);
+  const token = cookieStore.get(USER_SESSION_COOKIE_NAME)?.value;
+  return verifyUserSessionToken(token);
+}
+
+export async function getAuthContext(): Promise<AuthContext> {
+  const user = await getCurrentUserSession();
+  if (!user) {
+    return { user: null, isAdmin: false, isAdvanced: false };
+  }
+  const isAdmin = isOwnerAdminEmail(user.email);
+  if (isAdmin) {
+    return { user, isAdmin: true, isAdvanced: true };
+  }
+  const cfg = await dbGetSystemConfig();
+  const advancedList = cfg.settings.advancedUsers ?? [];
+  const isAdvanced = advancedList.some(
+    (entry) => normalizeEmail(entry.email) === user.email
+  );
+  return { user, isAdmin: false, isAdvanced };
+}
+
+export function signOAuthStatePayload(data: {
+  state: string;
+  verifier: string;
+  next: string;
+}): string {
+  const payload = {
+    ...data,
+    exp: Math.floor(Date.now() / 1000) + 600, // 10 minutes
+  };
+  const encoded = Buffer.from(JSON.stringify(payload), "utf-8").toString("base64url");
+  const sig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`oauth:${encoded}`)
+    .digest("base64url");
+  return `${encoded}.${sig}`;
+}
+
+export function verifyOAuthStatePayload(
+  token: string | undefined
+): { state: string; verifier: string; next: string } | null {
+  if (!token) return null;
+  const parts = token.split(".");
+  if (parts.length !== 2) return null;
+  const [encoded, sig] = parts;
+  const expectedSig = crypto
+    .createHmac("sha256", getSessionSecret())
+    .update(`oauth:${encoded}`)
+    .digest("base64url");
+  const sigBuf = Buffer.from(sig);
+  const expBuf = Buffer.from(expectedSig);
+  if (sigBuf.length !== expBuf.length || !crypto.timingSafeEqual(sigBuf, expBuf)) {
+    return null;
+  }
+  try {
+    const payload = JSON.parse(
+      Buffer.from(encoded, "base64url").toString("utf-8")
+    ) as { state: string; verifier: string; next: string; exp: number };
+    if (!payload.state || !payload.verifier) return null;
+    if (payload.exp < Math.floor(Date.now() / 1000)) return null;
+    return {
+      state: payload.state,
+      verifier: payload.verifier,
+      next: sanitizeRelativeNextPath(payload.next),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function sanitizeRelativeNextPath(raw?: string | null): string {
+  if (!raw) return "/";
+  const trimmed = raw.trim();
+  if (!trimmed.startsWith("/") || trimmed.startsWith("//") || trimmed.includes("\\")) {
+    return "/";
+  }
+  return trimmed;
+}
+
+export function createPkcePair(): { verifier: string; challenge: string } {
+  const verifier = crypto.randomBytes(32).toString("base64url");
+  const challenge = crypto
+    .createHash("sha256")
+    .update(verifier)
+    .digest("base64url");
+  return { verifier, challenge };
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { dbGetSystemSettings, dbGetTournament } from "@/lib/db";
-import { isTournamentEditableByRequest } from "@/lib/auth";
+import { getAuthContext, isTournamentEditableByRequest } from "@/lib/auth";
 import { computeBracketRankings } from "@/lib/tournament-engine";
 import { isBracketConfigured } from "@/lib/og-bracket";
 import { TournamentWorkspace } from "@/components/TournamentWorkspace";
@@ -121,11 +121,13 @@ export default async function TournamentPage({
     );
   }
 
-  const [canEdit, sysSettings] = await Promise.all([
+  const [canEditCookie, sysSettings, auth] = await Promise.all([
     isTournamentEditableByRequest(tournament),
     dbGetSystemSettings(),
+    getAuthContext(),
   ]);
 
+  const canEdit = auth.isAdvanced && canEditCookie;
   const tickerMessages = resolveTickerMessages(sysSettings);
 
   return (
@@ -133,6 +135,8 @@ export default async function TournamentPage({
       slug={tournament.slug}
       initialData={tournament.data}
       initialCanEdit={canEdit}
+      isAdvancedUser={auth.isAdvanced}
+      isSignedIn={Boolean(auth.user)}
       initialUpdatedAt={tournament.updatedAt}
       livePollIntervalSeconds={sysSettings.livePollIntervalSeconds}
       enableAutoRefreshDefault={sysSettings.enableAutoRefreshDefault}

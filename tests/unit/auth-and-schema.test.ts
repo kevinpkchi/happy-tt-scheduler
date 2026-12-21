@@ -4,12 +4,18 @@ import {
   encryptPasswordForAdmin,
   generateTournamentSlug,
   hashPassword,
+  isOwnerAdminEmail,
+  OWNER_ADMIN_EMAIL,
   sanitizeCustomSlug,
   signAdminToken,
   signEditToken,
+  signOAuthStatePayload,
+  signUserSessionToken,
   verifyAdminToken,
   verifyEditToken,
+  verifyOAuthStatePayload,
   verifyPassword,
+  verifyUserSessionToken,
 } from "@/lib/auth";
 import { noteHasContent, noteToPlainText, splitRichNoteIntoLines } from "@/lib/rich-note";
 import { createDemoTournamentData } from "@/lib/demo-data";
@@ -195,5 +201,43 @@ describe("Rich Note & Schema Validation", () => {
     };
     expect(formatGroupedRosterLineText(withDate)).toContain("比賽日期：2026/12/25");
     expect(lineText).toContain("丁組");
+  });
+
+  it("signs & verifies Google SSO user sessions, OAuth PKCE state, and owner admin email check", () => {
+    expect(isOwnerAdminEmail(OWNER_ADMIN_EMAIL)).toBe(true);
+    expect(isOwnerAdminEmail("KEVINPKCHI@GMAIL.COM")).toBe(true);
+    expect(isOwnerAdminEmail("other@gmail.com")).toBe(false);
+    expect(isOwnerAdminEmail(null)).toBe(false);
+
+    const userTok = signUserSessionToken({
+      email: "Coach@Gmail.com",
+      name: "王教練",
+      picture: "https://example.com/p.png",
+    });
+    const verified = verifyUserSessionToken(userTok);
+    expect(verified?.email).toBe("coach@gmail.com");
+    expect(verified?.name).toBe("王教練");
+    expect(verifyUserSessionToken(`${userTok}x`)).toBeNull();
+
+    const stateTok = signOAuthStatePayload({
+      state: "abc123",
+      verifier: "ver456",
+      next: "/admin",
+    });
+    const verifiedState = verifyOAuthStatePayload(stateTok);
+    expect(verifiedState).toEqual({
+      state: "abc123",
+      verifier: "ver456",
+      next: "/admin",
+    });
+    expect(verifyOAuthStatePayload(`${stateTok}bad`)).toBeNull();
+
+    const parsedSettings = SystemSettingsSchema.safeParse({
+      advancedUsers: [{ email: "Coach@Example.COM", note: "王教練" }],
+    });
+    expect(parsedSettings.success).toBe(true);
+    if (parsedSettings.success) {
+      expect(parsedSettings.data.advancedUsers[0].email).toBe("coach@example.com");
+    }
   });
 });

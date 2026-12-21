@@ -52,6 +52,7 @@ import {
 interface RosterAndGroupsPanelProps {
   data: TournamentData;
   canEdit: boolean;
+  canExport?: boolean;
   onChange: (next: TournamentData) => void;
 }
 
@@ -196,6 +197,7 @@ function DroppableZone({
 export function RosterAndGroupsPanel({
   data,
   canEdit,
+  canExport = false,
   onChange,
 }: RosterAndGroupsPanelProps) {
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -465,7 +467,7 @@ export function RosterAndGroupsPanel({
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
-            {data.participants.length > 0 && (
+            {canExport && data.participants.length > 0 && (
               <>
                 <button
                   type="button"

@@ -169,6 +169,14 @@ export const DEFAULT_TICKER_MESSAGES: string[] = [
   "支援名單匯入、分組循環賽自動排名，與高解析度淘汰賽況圖一鍵匯出",
 ];
 
+export const AdvancedUserEntrySchema = z.object({
+  email: z.string().trim().toLowerCase().email("請輸入有效的電子郵件格式"),
+  note: z.string().trim().max(80).default(""),
+  addedAt: z.string().default(""),
+});
+
+export type AdvancedUserEntry = z.infer<typeof AdvancedUserEntrySchema>;
+
 export const SystemSettingsSchema = z.object({
   showHomeLivePreview: z.boolean().default(true),
   livePollIntervalSeconds: z.number().int().min(5).max(300).default(20),
@@ -181,6 +189,7 @@ export const SystemSettingsSchema = z.object({
     .max(30)
     .default(DEFAULT_TICKER_MESSAGES),
   tickerIntervalSeconds: z.number().int().min(2).max(60).default(5),
+  advancedUsers: z.array(AdvancedUserEntrySchema).max(200).default([]),
 });
 
 export type SystemSettings = z.infer<typeof SystemSettingsSchema>;
@@ -194,6 +203,7 @@ export const DEFAULT_SYSTEM_SETTINGS: SystemSettings = {
   siteAnnouncement: "",
   tickerMessages: [...DEFAULT_TICKER_MESSAGES],
   tickerIntervalSeconds: 5,
+  advancedUsers: [],
 };
 
 export function resolveTickerMessages(

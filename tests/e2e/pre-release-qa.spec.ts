@@ -1,4 +1,19 @@
-import { expect, test } from "@playwright/test";
+import { expect, Page, test } from "@playwright/test";
+
+async function qaSignIn(page: Page, email: string, name?: string) {
+  const res = await page.request.post("/api/auth/qa-login", {
+    data: { email, name },
+  });
+  expect(res.status()).toBe(200);
+}
+
+async function openCreateFormOnHome(page: Page) {
+  await page.goto("/");
+  const expandBtn = page.getByRole("button", { name: "展開建立新賽事表單" });
+  if (await expandBtn.isVisible()) {
+    await expandBtn.click();
+  }
+}
 
 test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", () => {
   test("1. Home page, dual UI style & dark/light switching, localization, PWA manifest/SW, and /guide daily changelog", async ({
@@ -33,11 +48,24 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     const offlineRes = await request.get("/offline");
     expect(offlineRes.status()).toBe(200);
 
+    const privacyRes = await request.get("/privacy");
+    expect(privacyRes.status()).toBe(200);
+
+    // Unauthenticated POST /api/tournaments must return 401
+    const unauthCreateRes = await request.post("/api/tournaments", {
+      data: { title: "未登入測試", password: "1234" },
+    });
+    expect(unauthCreateRes.status()).toBe(401);
+
     await page.goto("/");
     await expect(page.getByText("快樂小周末賽程助手").first()).toBeVisible();
     await expect(
       page.getByText("Friday Night Ping Pong Club Scheduler").first()
     ).toBeVisible();
+    await expect(page.getByTestId("home-big-logo")).toBeVisible();
+    await expect(page.getByTestId("home-login-card")).toBeVisible();
+    await expect(page.getByTestId("google-sso-login-btn")).toBeVisible();
+    await expect(page.getByText("LIVE PREVIEW")).toBeVisible();
     await expect(page.getByText(/Developed by K Chi/)).toBeVisible();
 
     // Test PWA install button opens the install guide modal cleanly
@@ -80,7 +108,8 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
   test("2. Demo creation (8-letter English slug), lock/unlock, and anti-brute-force 429 lockout", async ({
     page,
   }) => {
-    await page.goto("/");
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.getByLabel("比賽日期").fill("2026-12-25");
     await page.locator('input[type="password"]').fill("qa1234");
@@ -129,7 +158,8 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     const pageErrors: string[] = [];
     page.on("pageerror", (err) => pageErrors.push(err.message));
 
-    await page.goto("/");
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.locator('input[type="password"]').fill("qa1234");
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
@@ -181,7 +211,8 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
   test("4. Roster LINE paste import, snake grouping, and Round-Robin small-point scoring", async ({
     page,
   }) => {
-    await page.goto("/");
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
     await page.getByPlaceholder("例如：2026快樂小週末菁英賽").fill("QA 自動化循環測試賽");
     await page.locator('input[type="password"]').fill("qa1234");
     await page.getByRole("button", { name: "建立賽事並產生獨立網址" }).click();
@@ -244,7 +275,8 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
   test("5. QR Poster Modal, Player Highlight Search, Court Dispatch Board & Mobile Quick Score", async ({
     page,
   }) => {
-    await page.goto("/");
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.locator('input[type="password"]').fill("qa1234");
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
@@ -284,8 +316,9 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     page,
     request,
   }) => {
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
     // Create demo via UI so page context carries authenticated cookie
-    await page.goto("/");
+    await openCreateFormOnHome(page);
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.locator('input[type="password"]').fill("qa1234");
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
@@ -359,49 +392,91 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     }
   });
 
-  test("7. Admin Dashboard (/admin): auth guard, session list, reveal password, impersonate edit, feature flags & delete", async ({
+  test("7. Owner-Only Admin (/admin): kevinpkchi@gmail.com Google SSO guard, Advanced Users whitelist, Sessions & Ticker", async ({
     page,
     request,
   }) => {
-    // 1. Unauthenticated /api/admin/sessions MUST return 401
-    const unauthRes = await request.get("/api/admin/sessions");
-    expect(unauthRes.status()).toBe(401);
+    // 1. Unauthenticated /api/admin/sessions & /api/admin/users MUST return 401
+    expect((await request.get("/api/admin/sessions")).status()).toBe(401);
+    expect((await request.get("/api/admin/users")).status()).toBe(401);
 
-    // Create a fresh session with a known password so we can inspect/manage/delete it in /admin
+    // 2. Non-owner regular user MUST be blocked from /admin (403) and creating tournaments (403)
+    await qaSignIn(page, "regular@example.com", "一般球友");
     await page.goto("/");
+    await expect(page.getByTestId("home-authenticated-portal")).toBeVisible();
+    await expect(page.getByTestId("user-role-badge")).toHaveText("一般球友");
+    await expect(page.getByTestId("standard-user-notice")).toBeVisible();
+    const regularCreateRes = await page.request.post("/api/tournaments", {
+      data: { title: "無權限測試賽", password: "1234" },
+    });
+    expect(regularCreateRes.status()).toBe(403);
+
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-forbidden-notice")).toBeVisible();
+    expect((await page.request.get("/api/admin/users")).status()).toBe(403);
+
+    // 3. Sign in as exclusive owner admin (kevinpkchi@gmail.com)
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.getByPlaceholder("2026快樂小週末菁英賽成績").fill("後台管理實測賽");
     await page.locator('input[type="password"]').fill("club9876");
     await page.getByRole("button", { name: "建立範例賽事並立即體驗" }).click();
     await page.waitForURL(/\/t\/[a-z]{8}$/);
     const createdSlug = page.url().split("/t/")[1];
-    // Lock edit cookie on this session first to prove Admin impersonation truly unlocks it
     await page.getByRole("button", { name: /編輯中/ }).click();
 
-    // 2. Navigate to /admin -> reject wrong password -> sign in with admin password
+    // 4. Open /admin -> default tab is Advanced Users Whitelist -> add coach@example.com
     await page.goto("/admin");
-    await expect(page.getByRole("heading", { name: "系統管理後台登入" })).toBeVisible();
-    await page.getByPlaceholder("請輸入後台管理密碼...").fill("wrong-admin-pwd");
-    await page.getByRole("button", { name: "登入系統管理後台" }).click();
-    await expect(page.getByText(/管理密碼錯誤/)).toBeVisible();
+    await expect(page.getByRole("heading", { name: "進階使用者白名單管理" })).toBeVisible();
+    await expect(page.getByText("kevinpkchi@gmail.com").first()).toBeVisible();
 
-    await page.getByPlaceholder("請輸入後台管理密碼...").fill("admin1234");
-    await page.getByRole("button", { name: "登入系統管理後台" }).click();
+    await page.getByLabel("進階使用者 Email").fill("coach@example.com");
+    await page.getByLabel("進階使用者備註").fill("王教練");
+    await page.getByRole("button", { name: "授權加入" }).click();
+    await expect(page.getByTestId("advanced-user-row-coach@example.com")).toBeVisible();
+
+    // 5. Sign in as approved advanced user coach@example.com -> verify advanced access on Home & Tournament page
+    await qaSignIn(page, "coach@example.com", "王教練");
+    await page.goto("/");
+    await expect(page.getByTestId("user-role-badge")).toHaveText("進階使用者");
+    await expect(page.getByTestId(`home-tournament-card-${createdSlug}`)).toBeVisible();
+    await page
+      .getByTestId(`home-tournament-card-${createdSlug}`)
+      .getByRole("button", { name: "進入編輯" })
+      .click();
+    await page.waitForURL(new RegExp(`/t/${createdSlug}$`));
+    await expect(page.getByRole("button", { name: /編輯中/ })).toBeVisible();
+    await expect(page.getByRole("button", { name: "匯出高解析度 PNG" })).toBeVisible();
+
+    // Even approved advanced users CANNOT enter /admin (only kevinpkchi@gmail.com!)
+    await page.goto("/admin");
+    await expect(page.getByTestId("admin-forbidden-notice")).toBeVisible();
+
+    // 6. Switch back to owner kevinpkchi@gmail.com -> remove coach@example.com & verify sessions + settings
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await page.goto("/admin");
+    page.once("dialog", (dialog) => dialog.accept());
+    await page
+      .getByTestId("advanced-user-row-coach@example.com")
+      .getByRole("button", { name: "移除權限" })
+      .click();
+    await expect(page.getByTestId("advanced-user-row-coach@example.com")).toHaveCount(0);
+
+    // 7. Verify created session in Sessions tab (reveal password)
+    await page.getByRole("tab", { name: /全部賽事 Session/ }).click();
     await expect(page.getByRole("heading", { name: "全部賽事 Session 管理清單" })).toBeVisible();
-
-    // 3. Verify our created session appears with title, URL, and revealable password
     const targetRow = page.locator("tr", { hasText: createdSlug });
     await expect(targetRow).toBeVisible();
     await expect(targetRow).toContainText("後台管理實測賽");
     await targetRow.getByRole("button", { name: "顯示密碼" }).click();
     await expect(page.getByTestId(`pwd-value-${createdSlug}`)).toHaveText("club9876");
 
-    // 4. Test system feature switches & top rotating ticker list management (add, reorder, interval)
+    // 8. Test system feature switches & top rotating ticker list management (add, reorder, interval)
     await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
     await page.getByText("首頁顯示「LIVE PREVIEW」範例賽程預覽圖").click();
     await page.getByLabel("向後端查詢頻率（秒）").fill("45");
 
-    // Clear default ticker items, add 2 custom items, reorder #2 -> #1, and set flip interval to 2s
     const clearTickerBtn = page.getByRole("button", { name: "清空全部跑馬燈文字" });
     if (await clearTickerBtn.isVisible()) {
       await clearTickerBtn.click();
@@ -410,7 +485,6 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("button", { name: "新增至清單" }).click();
     await page.getByLabel("新增跑馬燈公告文字").fill("跑馬燈第二則：冠軍獎品加碼");
     await page.getByRole("button", { name: "新增至清單" }).click();
-    // Move item #2 up to #1 to verify order management
     await page.getByRole("button", { name: "將第 2 則上移" }).click();
     await expect(page.getByLabel("第 1 則跑馬燈文字")).toHaveValue("跑馬燈第二則：冠軍獎品加碼");
     await expect(page.getByLabel("第 2 則跑馬燈文字")).toHaveValue("跑馬燈第一則：週五 19:30 開打");
@@ -419,7 +493,6 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("button", { name: "儲存系統功能設定" }).click();
     await expect(page.getByText(/已儲存並即時生效/)).toBeVisible();
 
-    // Verify homepage now hides LIVE PREVIEW and displays rotating ticker in new order + flips automatically
     await page.goto("/");
     await expect(page.getByText("LIVE PREVIEW")).toHaveCount(0);
     await expect(page.getByTestId("announcement-ticker-bar")).toBeVisible();
@@ -427,28 +500,20 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
       "跑馬燈第二則：冠軍獎品加碼"
     );
     await expect(page.getByTestId("ticker-page-indicator")).toHaveText("1/2");
-    // Wait for automatic timed flip (2s interval) to flip to page 2/2
     await expect(page.getByTestId("ticker-active-message")).toHaveText(
       "跑馬燈第一則：週五 19:30 開打",
       { timeout: 6000 }
     );
     await expect(page.getByTestId("ticker-page-indicator")).toHaveText("2/2");
 
-    // Restore Home Live Preview to ON & verify
+    // Restore Home Live Preview to ON & delete the test session
     await page.goto("/admin");
     await page.getByRole("tab", { name: "系統功能開關與查詢頻率" }).click();
     await page.getByText("首頁顯示「LIVE PREVIEW」範例賽程預覽圖").click();
     await page.getByRole("button", { name: "儲存系統功能設定" }).click();
     await expect(page.getByText(/已儲存並即時生效/)).toBeVisible();
 
-    // 5. One-click impersonate "修改賽程" opens /t/<slug> already unlocked
     await page.getByRole("tab", { name: /全部賽事 Session/ }).click();
-    await page.locator("tr", { hasText: createdSlug }).getByRole("button", { name: "修改賽程" }).click();
-    await page.waitForURL(new RegExp(`/t/${createdSlug}$`));
-    await expect(page.getByRole("button", { name: /編輯中/ })).toBeVisible();
-
-    // 6. Delete the test session from /admin and verify it returns 404
-    await page.goto("/admin");
     page.once("dialog", (dialog) => dialog.accept());
     await page.locator("tr", { hasText: createdSlug }).getByRole("button", { name: "刪除" }).click();
     await expect(page.locator("tr", { hasText: createdSlug })).toHaveCount(0);
@@ -535,8 +600,10 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await expect(page.getByRole("heading", { name: /全站完整功能一覽/ })).toBeVisible();
     await assertNoSquishedButtonsOrOverflow("Guide");
 
-    // 3. Create a demo session on mobile and audit every workspace tab on 375px phone
-    await page.goto("/");
+    // 3. Sign in as owner admin and audit authenticated Home + every workspace tab on 375px phone
+    await qaSignIn(page, "kevinpkchi@gmail.com", "K Chi");
+    await openCreateFormOnHome(page);
+    await assertNoSquishedButtonsOrOverflow("Home-SignedIn");
     await page.getByRole("tab", { name: "一鍵體驗範例" }).click();
     await page.getByPlaceholder("2026快樂小週末菁英賽成績").fill("手機排版實測賽");
     await page.locator('input[type="password"]').fill("mob1234");
@@ -556,11 +623,12 @@ test.describe("Friday Night Ping Pong Club Scheduler — Pre-Release QA Suite", 
     await page.getByRole("tab", { name: /手機快速記分/ }).click();
     await assertNoSquishedButtonsOrOverflow("Workspace-QuickScore");
 
-    // 4. Audit /admin login & mobile session cards on 375px phone
+    // 4. Audit /admin (Users, Sessions mobile cards, Settings) on 375px phone
     await page.goto("/admin");
-    await assertNoSquishedButtonsOrOverflow("Admin-Login");
-    await page.getByPlaceholder("請輸入後台管理密碼...").fill("admin1234");
-    await page.getByRole("button", { name: "登入系統管理後台" }).click();
+    await expect(page.getByRole("heading", { name: "進階使用者白名單管理" })).toBeVisible();
+    await assertNoSquishedButtonsOrOverflow("Admin-Users");
+
+    await page.getByRole("tab", { name: /全部賽事 Session/ }).click();
     await expect(page.getByRole("heading", { name: "全部賽事 Session 管理清單" })).toBeVisible();
     await assertNoSquishedButtonsOrOverflow("Admin-Sessions");
 

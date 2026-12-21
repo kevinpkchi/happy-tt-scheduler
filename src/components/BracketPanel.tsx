@@ -41,6 +41,7 @@ interface BracketPanelProps {
   slug: string;
   data: TournamentData;
   canEdit: boolean;
+  canExport?: boolean;
   highlightParticipantId?: string | null;
   onChange: (next: TournamentData) => void;
 }
@@ -49,6 +50,7 @@ export function BracketPanel({
   slug,
   data,
   canEdit,
+  canExport = false,
   highlightParticipantId,
   onChange,
 }: BracketPanelProps) {
@@ -640,35 +642,37 @@ export function BracketPanel({
             </div>
           </div>
 
-          {/* Right: Crisp High-Res Export Buttons */}
-          <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
-            <button
-              type="button"
-              disabled={Boolean(exporting)}
-              onClick={() => handleExport("png")}
-              className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <Download className="w-3.5 h-3.5 shrink-0" />
-              {exporting === "png" ? "匯出中..." : "匯出高解析度 PNG"}
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(exporting)}
-              onClick={() => handleExport("jpg")}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              {exporting === "jpg" ? "匯出中..." : "JPG"}
-            </button>
-            <button
-              type="button"
-              disabled={Boolean(exporting)}
-              onClick={() => handleExport("pdf")}
-              className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
-            >
-              <Printer className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
-              {exporting === "pdf" ? "產生中..." : "列印 PDF"}
-            </button>
-          </div>
+          {/* Right: Crisp High-Res Export Buttons (Advanced Users only) */}
+          {canExport && (
+            <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto sm:shrink-0">
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport("png")}
+                className="inline-flex items-center justify-center gap-1.5 px-3.5 py-2 min-h-9 rounded bg-primary text-on-primary hover:bg-primary-container text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <Download className="w-3.5 h-3.5 shrink-0" />
+                {exporting === "png" ? "匯出中..." : "匯出高解析度 PNG"}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport("jpg")}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                {exporting === "jpg" ? "匯出中..." : "JPG"}
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(exporting)}
+                onClick={() => handleExport("pdf")}
+                className="inline-flex items-center justify-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-lowest text-on-surface hover:bg-surface-container-low text-xs font-semibold transition-colors disabled:opacity-50 whitespace-nowrap shrink-0"
+              >
+                <Printer className="w-3.5 h-3.5 text-on-surface-variant shrink-0" />
+                {exporting === "pdf" ? "產生中..." : "列印 PDF"}
+              </button>
+            </div>
+          )}
         </div>
 
         {/* Collapsible Secondary Drawer: Event Date, Subtitle, Watermark, 3rd place, Re-seed */}

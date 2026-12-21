@@ -8,9 +8,10 @@ import {
 import {
   encryptPasswordForAdmin,
   generateTournamentSlug,
+  getAuthContext,
   getEditCookieName,
   hashPassword,
-  isSuperAdminRequest,
+  OWNER_ADMIN_EMAIL,
   sanitizeCustomSlug,
   signEditToken,
 } from "@/lib/auth";
@@ -39,15 +40,32 @@ const CreateTournamentRequestSchema = z.object({
 
 export async function POST(req: Request) {
   try {
-    const sysSettings = await dbGetSystemSettings();
-    if (!sysSettings.enablePublicCreation) {
-      const isAdmin = await isSuperAdminRequest();
-      if (!isAdmin) {
-        return NextResponse.json(
-          { error: "系統管理員目前已暫停公開建立新賽事，請聯繫主辦單位。" },
-          { status: 403 }
-        );
-      }
+    const [sysSettings, auth] = await Promise.all([
+      dbGetSystemSettings(),
+      getAuthContext(),
+    ]);
+
+    if (!auth.user) {
+      return NextResponse.json(
+        { error: "請先使用 Google 帳號登入系統後再建立賽事。" },
+        { status: 401 }
+      );
+    }
+
+    if (!auth.isAdvanced) {
+      return NextResponse.json(
+        {
+          error: `僅限進階使用者建立與編排賽事，請聯繫管理員（${OWNER_ADMIN_EMAIL}）為您開通進階權限。`,
+        },
+        { status: 403 }
+      );
+    }
+
+    if (!sysSettings.enablePublicCreation && !auth.isAdmin) {
+      return NextResponse.json(
+        { error: "系統管理員目前已暫停開放建立新賽事，請聯繫主辦單位。" },
+        { status: 403 }
+      );
     }
 
     const body = await req.json();

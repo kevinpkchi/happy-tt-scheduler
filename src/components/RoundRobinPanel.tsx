@@ -40,6 +40,7 @@ import { RichNoteEditor } from "@/components/RichNoteEditor";
 interface RoundRobinPanelProps {
   data: TournamentData;
   canEdit: boolean;
+  canExport?: boolean;
   highlightParticipantId?: string | null;
   onChange: (next: TournamentData) => void;
   onJumpToBracket: () => void;
@@ -48,6 +49,7 @@ interface RoundRobinPanelProps {
 export function RoundRobinPanel({
   data,
   canEdit,
+  canExport = false,
   highlightParticipantId,
   onChange,
   onJumpToBracket,
@@ -310,32 +312,34 @@ export function RoundRobinPanel({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void exportRoundRobinToPng(data)}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <Download className="w-3.5 h-3.5 text-primary shrink-0" />
-            匯出積分圖 PNG
-          </button>
-          <button
-            type="button"
-            onClick={() => printRoundRobinSheets(data, "blank")}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <Printer className="w-3.5 h-3.5 text-secondary shrink-0" />
-            列印空白 A4 記分單
-          </button>
-          <button
-            type="button"
-            onClick={() => printRoundRobinSheets(data, "filled")}
-            className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
-          >
-            <Printer className="w-3.5 h-3.5 text-tertiary shrink-0" />
-            列印戰報單
-          </button>
-        </div>
+        {canExport && (
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void exportRoundRobinToPng(data)}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <Download className="w-3.5 h-3.5 text-primary shrink-0" />
+              匯出積分圖 PNG
+            </button>
+            <button
+              type="button"
+              onClick={() => printRoundRobinSheets(data, "blank")}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5 text-secondary shrink-0" />
+              列印空白 A4 記分單
+            </button>
+            <button
+              type="button"
+              onClick={() => printRoundRobinSheets(data, "filled")}
+              className="inline-flex items-center gap-1.5 px-3 py-2 min-h-9 rounded border border-outline-variant bg-surface-container-low hover:bg-surface-container text-on-surface text-xs font-semibold transition-colors whitespace-nowrap shrink-0"
+            >
+              <Printer className="w-3.5 h-3.5 text-tertiary shrink-0" />
+              列印戰報單
+            </button>
+          </div>
+        )}
 
         {canEdit && (
           <div className="flex flex-wrap items-center gap-2.5">

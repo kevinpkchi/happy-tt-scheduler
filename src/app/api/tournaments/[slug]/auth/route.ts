@@ -4,15 +4,18 @@ import { dbGetTournament } from "@/lib/db";
 import {
   checkAuthRateLimit,
   clearFailedAuthAttempts,
+  getAuthContext,
   getEditCookieName,
   isTournamentEditableByRequest,
+  OWNER_ADMIN_EMAIL,
   recordFailedAuthAttempt,
   signEditToken,
   verifyPassword,
 } from "@/lib/auth";
 
 const UnlockSchema = z.object({
-  password: z.string().min(1, "請輸入管理者密碼").max(128),
+  mode: z.enum(["password", "sso"]).optional().default("password"),
+  password: z.string().max(128).optional(),
 });
 
 export async function GET(
@@ -45,6 +48,45 @@ export async function POST(
       return NextResponse.json({ error: "找不到此賽事" }, { status: 404 });
     }
 
+    const auth = await getAuthContext();
+    if (!auth.user) {
+      return NextResponse.json(
+        { error: "請先使用 Google 帳號登入後再解鎖編輯。" },
+        { status: 401 }
+      );
+    }
+    if (!auth.isAdvanced) {
+      return NextResponse.json(
+        {
+          error: `僅限進階使用者編輯賽程，請聯繫管理員（${OWNER_ADMIN_EMAIL}）開通進階權限。`,
+        },
+        { status: 403 }
+      );
+    }
+
+    const body = await req.json();
+    const parsed = UnlockSchema.safeParse(body);
+    if (!parsed.success) {
+      return NextResponse.json(
+        { error: parsed.error.issues[0]?.message ?? "參數驗證失敗" },
+        { status: 400 }
+      );
+    }
+
+    // Fast-path: Approved Advanced Users / Admin can enter edit mode directly via Google SSO
+    if (parsed.data.mode === "sso") {
+      const token = signEditToken(slug, tournament.passwordHash);
+      const res = NextResponse.json({ ok: true, canEdit: true });
+      res.cookies.set(getEditCookieName(slug), token, {
+        httpOnly: true,
+        sameSite: "lax",
+        secure: process.env.NODE_ENV === "production",
+        path: "/",
+        maxAge: 60 * 60 * 24,
+      });
+      return res;
+    }
+
     // 1. Check anti-brute-force lockout BEFORE verifying password
     const rateCheck = await checkAuthRateLimit(slug);
     if (!rateCheck.allowed) {
@@ -63,13 +105,8 @@ export async function POST(
       );
     }
 
-    const body = await req.json();
-    const parsed = UnlockSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json(
-        { error: parsed.error.issues[0]?.message ?? "請輸入密碼" },
-        { status: 400 }
-      );
+    if (!parsed.data.password) {
+      return NextResponse.json({ error: "請輸入管理者密碼" }, { status: 400 });
     }
 
     const ok = verifyPassword(parsed.data.password, tournament.passwordHash);

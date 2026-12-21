@@ -1,14 +1,27 @@
 import { NextResponse } from "next/server";
-import { decryptPasswordForAdmin, isSuperAdminRequest } from "@/lib/auth";
+import {
+  decryptPasswordForAdmin,
+  getAuthContext,
+  OWNER_ADMIN_EMAIL,
+} from "@/lib/auth";
 import { dbListTournaments } from "@/lib/db";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const authed = await isSuperAdminRequest();
-    if (!authed) {
-      return NextResponse.json({ error: "未授權：請先登入管理後台" }, { status: 401 });
+    const ctx = await getAuthContext();
+    if (!ctx.user) {
+      return NextResponse.json(
+        { error: "未登入：請先使用管理員 Google 帳號登入" },
+        { status: 401 }
+      );
+    }
+    if (!ctx.isAdmin) {
+      return NextResponse.json(
+        { error: `權限不足：僅限管理員（${OWNER_ADMIN_EMAIL}）存取` },
+        { status: 403 }
+      );
     }
 
     const tournaments = await dbListTournaments();
