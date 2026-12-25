@@ -25,7 +25,7 @@ function resolveOrigin(req: Request): string {
   if (configured) {
     return configured.replace(/\/+$/, "");
   }
-  return "https://happytt.kchi-babylog.workers.dev";
+  return "https://happytt.pages.dev";
 }
 
 function redirectWithError(origin: string, code: string) {

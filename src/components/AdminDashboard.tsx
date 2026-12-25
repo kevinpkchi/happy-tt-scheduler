@@ -979,7 +979,7 @@ export function AdminDashboard({
                   const fullUrl =
                     typeof window !== "undefined"
                       ? `${window.location.origin}${row.url}`
-                      : `${process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev"}${row.url}`;
+                      : `${process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.pages.dev"}${row.url}`;
                   return (
                     <div key={`m-${row.slug}`} className="p-4 space-y-3">
                       <div className="space-y-1">
@@ -1132,7 +1132,7 @@ export function AdminDashboard({
                       const fullUrl =
                         typeof window !== "undefined"
                           ? `${window.location.origin}${row.url}`
-                          : `${process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev"}${row.url}`;
+                          : `${process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.pages.dev"}${row.url}`;
 
                       return (
                         <tr

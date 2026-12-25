@@ -42,7 +42,24 @@ console.log("\n============================================================");
 console.log("  快樂小周末賽程助手 — 發布前 QA 品質閘門 (Pre-Release QA)");
 console.log("============================================================\n");
 
+function cleanupStaleNextTypes() {
+  try {
+    const typesDir = path.join(process.cwd(), ".next", "types");
+    if (fs.existsSync(typesDir)) {
+      fs.rmSync(typesDir, { recursive: true, force: true });
+    }
+  } catch {
+    // ignore
+  }
+}
+
 cleanupTempStore();
+cleanupStaleNextTypes();
+spawnSync(isWin ? "npx.cmd" : "npx", ["next", "typegen"], {
+  stdio: "inherit",
+  shell: isWin,
+  env: process.env,
+});
 
 const startedAt = Date.now();
 try {

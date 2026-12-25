@@ -11,6 +11,7 @@ const eslintConfig = defineConfig([
     ".next/**",
     ".cloudflare/**",
     ".vinext/**",
+    "pages-gateway/**",
     "dist/**",
     "out/**",
     "build/**",

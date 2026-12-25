@@ -27,7 +27,7 @@ function resolveGitBuildMeta(): { sha: string; date: string } {
 
 const buildMeta = resolveGitBuildMeta();
 const siteUrl =
-  process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev";
+  process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.pages.dev";
 
 export default defineConfig({
   define: {

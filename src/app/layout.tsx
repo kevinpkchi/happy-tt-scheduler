@@ -51,7 +51,7 @@ export const viewport: Viewport = {
 
 export const metadata: Metadata = {
   metadataBase: new URL(
-    process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev"
+    process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.pages.dev"
   ),
   applicationName: "快樂小周末賽程助手",
   title: "快樂小周末賽程助手 | Friday Night Ping Pong Club Scheduler",

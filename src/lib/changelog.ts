@@ -192,7 +192,7 @@ export const DAILY_CHANGELOG: DailyChangelogEntry[] = [
       "正式從 Vercel 遷移至 Cloudflare Workers（透過 vinext）與 Cloudflare D1 資料庫（APAC 亞太區），大幅提升免費方案額度（Workers 每日 10 萬次請求、D1 每日 500 萬列讀取／10 萬列寫入與 5 GB 儲存空間）並降低台灣連線延遲。",
       "資料儲存層全面升級優先使用 Cloudflare D1（賽事資料、系統設定、進階白名單、防暴力鎖定與流量統計皆持久化於 D1），並保留本地開發與既有相容介面。",
       "優化密碼雜湊參數以符合 Cloudflare Workers 免費版 CPU 預算（同時完整向下相容舊版雜湊格式），並整合 cf-connecting-ip 來源判定與 Cloudflare Observability 日誌追蹤。",
-      "同步更新 Google OAuth 2.0 授權網址與全站分享／QR Code 預設網域至 Cloudflare Workers 正式網址。",
+      "同步更新 Google OAuth 2.0 授權網址與全站分享／QR Code 預設網域至全新獨立網址 https://happytt.pages.dev，並保留短網址 https://is.gd/happytt 無縫自動轉址。",
     ],
   },
   {

@@ -23,7 +23,7 @@ export default defineConfig({
         id: "c400d3cb-93ac-49e3-8df7-6d2c6233c718",
         name: "happytt-db",
       }),
-      NEXT_PUBLIC_SITE_URL: bindings.text("https://happytt.kchi-babylog.workers.dev"),
+      NEXT_PUBLIC_SITE_URL: bindings.text("https://happytt.pages.dev"),
       CLOUDFLARE_WORKERS: bindings.text("1"),
       SESSION_SECRET: bindings.secret(),
       GOOGLE_CLIENT_ID: bindings.secret(),
