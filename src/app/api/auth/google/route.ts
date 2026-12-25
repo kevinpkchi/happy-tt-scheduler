@@ -7,6 +7,7 @@ import {
   sanitizeRelativeNextPath,
   signOAuthStatePayload,
 } from "@/lib/auth";
+import { getRuntimeEnv } from "@/lib/cf-runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -15,16 +16,16 @@ function resolveOrigin(req: Request): string {
   if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
     return `${url.protocol}//${url.host}`;
   }
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-  const forwardedProto = req.headers.get("x-forwarded-proto") || "https";
+  const forwardedProto = req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "") || "https";
   const forwardedHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (forwardedHost) {
     return `${forwardedProto}://${forwardedHost}`;
   }
-  return "https://happytt.vercel.app";
+  const configured = getRuntimeEnv("NEXT_PUBLIC_SITE_URL")?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  return "https://happytt.kchi-babylog.workers.dev";
 }
 
 export async function GET(req: Request) {
@@ -38,7 +39,7 @@ export async function GET(req: Request) {
     );
   }
 
-  const clientId = process.env.GOOGLE_CLIENT_ID!.trim();
+  const clientId = getRuntimeEnv("GOOGLE_CLIENT_ID")!.trim();
   const redirectUri = `${origin}/api/auth/google/callback`;
   const state = crypto.randomBytes(24).toString("base64url");
   const { verifier, challenge } = createPkcePair();

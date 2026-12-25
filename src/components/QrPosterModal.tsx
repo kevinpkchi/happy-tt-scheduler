@@ -29,7 +29,7 @@ export function QrPosterModal({
     const url =
       typeof window !== "undefined"
         ? `${window.location.origin}/t/${slug}`
-        : `https://happytt.vercel.app/t/${slug}`;
+        : `${process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev"}/t/${slug}`;
     setShareUrl(url);
 
     QRCode.toDataURL(url, {

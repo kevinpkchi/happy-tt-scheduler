@@ -7,6 +7,11 @@ import {
   dbUpsertAuthAttempt,
   StoredTournament,
 } from "@/lib/db";
+import { getRuntimeEnv, isCloudflareWorkersRuntime } from "@/lib/cf-runtime";
+
+export function isCloudProductionRuntime(): boolean {
+  return process.env.VERCEL === "1" || isCloudflareWorkersRuntime();
+}
 
 const WINDOW_MS = 15 * 60 * 1000; // 15 minutes sliding window
 const IP_MAX_ATTEMPTS = 5;
@@ -15,11 +20,13 @@ const SESSION_TTL_SECONDS = 60 * 60 * 24; // 24 hours
 
 function getSessionSecret(): string {
   // Prefer explicit SESSION_SECRET in production; fallback derived from DATABASE_URL or local dev key
-  if (process.env.SESSION_SECRET) return process.env.SESSION_SECRET;
-  if (process.env.DATABASE_URL) {
+  const secret = getRuntimeEnv("SESSION_SECRET");
+  if (secret) return secret;
+  const dbUrl = getRuntimeEnv("DATABASE_URL");
+  if (dbUrl) {
     return crypto
       .createHash("sha256")
-      .update(`tt-scoreboard-session:${process.env.DATABASE_URL}`)
+      .update(`tt-scoreboard-session:${dbUrl}`)
       .digest("hex");
   }
   return "dev-local-tt-scoreboard-secret-change-in-production";
@@ -27,15 +34,32 @@ function getSessionSecret(): string {
 
 export function hashPassword(password: string): string {
   const salt = crypto.randomBytes(16).toString("hex");
-  const derived = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 }).toString("hex");
-  return `scrypt$${salt}$${derived}`;
+  // N=2048 stays safely within Cloudflare Workers Free 10ms CPU limit while remaining strong
+  // alongside our 5-attempt progressive brute-force lockout (5/15/60 min).
+  const costN = 2048;
+  const derived = crypto.scryptSync(password, salt, 64, { N: costN, r: 8, p: 1 }).toString("hex");
+  return `scrypt$${costN}$${salt}$${derived}`;
 }
 
 export function verifyPassword(password: string, storedHash: string): boolean {
   const parts = storedHash.split("$");
-  if (parts.length !== 3 || parts[0] !== "scrypt") return false;
-  const [, salt, hexKey] = parts;
-  const derived = crypto.scryptSync(password, salt, 64, { N: 16384, r: 8, p: 1 });
+  if (parts[0] !== "scrypt") return false;
+  let costN = 16384;
+  let salt = "";
+  let hexKey = "";
+  if (parts.length === 3) {
+    // Legacy format: scrypt$<salt>$<hex> (N=16384)
+    [, salt, hexKey] = parts;
+  } else if (parts.length === 4) {
+    const parsedN = Number(parts[1]);
+    if (!Number.isInteger(parsedN) || parsedN < 1024 || parsedN > 32768) return false;
+    costN = parsedN;
+    salt = parts[2];
+    hexKey = parts[3];
+  } else {
+    return false;
+  }
+  const derived = crypto.scryptSync(password, salt, 64, { N: costN, r: 8, p: 1 });
   const expected = Buffer.from(hexKey, "hex");
   if (derived.length !== expected.length) return false;
   return crypto.timingSafeEqual(derived, expected);
@@ -109,9 +133,10 @@ export async function isTournamentEditableByRequest(
 
 export async function getClientIpHash(): Promise<string> {
   const hdrs = await headers();
+  const cfIp = hdrs.get("cf-connecting-ip");
   const forwarded = hdrs.get("x-forwarded-for");
   const realIp = hdrs.get("x-real-ip");
-  const ip = (forwarded?.split(",")[0] ?? realIp ?? "unknown").trim();
+  const ip = (cfIp ?? forwarded?.split(",")[0] ?? realIp ?? "unknown").trim();
   return crypto
     .createHash("sha256")
     .update(`${getSessionSecret()}:ip:${ip}`)
@@ -284,10 +309,11 @@ export function decryptPasswordForAdmin(encoded?: string | null): string | null 
 export const ADMIN_COOKIE_NAME = "tt_super_admin";
 
 function getConfiguredEnvAdminPassword(): string | null {
-  if (process.env.ADMIN_PASSWORD?.trim()) {
-    return process.env.ADMIN_PASSWORD.trim();
+  const envPwd = getRuntimeEnv("ADMIN_PASSWORD")?.trim();
+  if (envPwd) {
+    return envPwd;
   }
-  if (process.env.VERCEL !== "1") {
+  if (!isCloudProductionRuntime()) {
     return "admin1234"; // local dev / QA fallback only
   }
   return null;
@@ -411,7 +437,8 @@ export function isOwnerAdminEmail(email?: string | null): boolean {
 
 export function isGoogleOAuthConfigured(): boolean {
   return Boolean(
-    process.env.GOOGLE_CLIENT_ID?.trim() && process.env.GOOGLE_CLIENT_SECRET?.trim()
+    getRuntimeEnv("GOOGLE_CLIENT_ID")?.trim() &&
+      getRuntimeEnv("GOOGLE_CLIENT_SECRET")?.trim()
   );
 }
 

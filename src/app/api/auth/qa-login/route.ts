@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
 import {
+  isCloudProductionRuntime,
   normalizeEmail,
   signUserSessionToken,
   USER_SESSION_COOKIE_NAME,
@@ -12,7 +13,7 @@ export const dynamic = "force-dynamic";
  * Strictly disabled on Vercel (production/preview) and whenever QA_TEST_AUTH !== "1".
  */
 export async function POST(req: Request) {
-  if (process.env.VERCEL === "1" || process.env.QA_TEST_AUTH !== "1") {
+  if (isCloudProductionRuntime() || process.env.QA_TEST_AUTH !== "1") {
     return NextResponse.json({ error: "Not Found" }, { status: 404 });
   }
 

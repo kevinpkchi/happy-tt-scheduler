@@ -11,6 +11,11 @@ import {
   SystemSettingsSchema,
   TournamentData,
 } from "@/types/tournament";
+import {
+  D1DatabaseLike,
+  getCloudflareEnv,
+  isCloudflareWorkersRuntime,
+} from "@/lib/cf-runtime";
 
 export interface StoredTournament {
   slug: string;
@@ -51,6 +56,49 @@ function getLocalStorePath(): string {
 
 let _sql: NeonQueryFunction<false, false> | null = null;
 let _schemaReadyPromise: Promise<void> | null = null;
+let _d1SchemaReady = false;
+
+function getCloudflareD1(): D1DatabaseLike | null {
+  const cfEnv = getCloudflareEnv();
+  return cfEnv?.DB ?? null;
+}
+
+export function isD1Configured(): boolean {
+  return Boolean(getCloudflareD1());
+}
+
+async function ensureD1Schema(db: D1DatabaseLike): Promise<void> {
+  if (_d1SchemaReady) return;
+  await db.batch([
+    db.prepare(`CREATE TABLE IF NOT EXISTS tournaments (
+      slug TEXT PRIMARY KEY,
+      title TEXT NOT NULL,
+      password_hash TEXT NOT NULL,
+      password_encrypted TEXT,
+      data TEXT NOT NULL,
+      created_at TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS auth_attempts (
+      attempt_key TEXT PRIMARY KEY,
+      failed_count INTEGER NOT NULL DEFAULT 0,
+      first_failed_at INTEGER NOT NULL,
+      locked_until INTEGER NOT NULL DEFAULT 0
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS system_config (
+      id TEXT PRIMARY KEY,
+      settings TEXT NOT NULL,
+      admin_password_hash TEXT,
+      updated_at TEXT NOT NULL
+    )`),
+    db.prepare(`CREATE TABLE IF NOT EXISTS site_analytics (
+      id TEXT PRIMARY KEY,
+      data TEXT NOT NULL,
+      updated_at TEXT NOT NULL
+    )`),
+  ]);
+  _d1SchemaReady = true;
+}
 
 function getDatabaseUrl(): string | undefined {
   return process.env.DATABASE_URL || process.env.POSTGRES_URL;
@@ -183,9 +231,9 @@ async function blobDeleteQuiet(pathname: string): Promise<void> {
 // Local file fallback strictly for local dev when no cloud store is configured
 // ============================================================================
 function readLocalStore(): LocalStoreFile {
-  if (process.env.VERCEL === "1") {
+  if (process.env.VERCEL === "1" || isCloudflareWorkersRuntime()) {
     throw new Error(
-      "雲端環境尚未設定資料庫或 Vercel Blob（DATABASE_URL / BLOB_READ_WRITE_TOKEN）。"
+      "雲端環境尚未設定資料庫（Cloudflare D1 / DATABASE_URL / BLOB_READ_WRITE_TOKEN）。"
     );
   }
   try {
@@ -216,9 +264,30 @@ function writeLocalStore(store: LocalStoreFile): void {
 }
 
 // ============================================================================
-// Public DB API (Postgres -> Vercel Private Blob -> Local Dev JSON)
+// Public DB API (Cloudflare D1 -> Postgres -> Vercel Private Blob -> Local Dev JSON)
 // ============================================================================
 export async function dbGetTournament(slug: string): Promise<StoredTournament | null> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const row = await d1
+      .prepare(
+        "SELECT slug, title, password_hash, password_encrypted, data, created_at, updated_at FROM tournaments WHERE slug = ? LIMIT 1"
+      )
+      .bind(slug)
+      .first<Record<string, unknown>>();
+    if (!row) return null;
+    return {
+      slug: String(row.slug),
+      title: String(row.title),
+      passwordHash: String(row.password_hash),
+      passwordEncrypted: row.password_encrypted ? String(row.password_encrypted) : undefined,
+      data: (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as TournamentData,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    };
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -257,6 +326,41 @@ export async function dbCreateTournament(input: {
   data: TournamentData;
 }): Promise<StoredTournament> {
   const now = new Date().toISOString();
+
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const existing = await d1
+      .prepare("SELECT slug FROM tournaments WHERE slug = ? LIMIT 1")
+      .bind(input.slug)
+      .first();
+    if (existing) {
+      throw new Error("SLUG_EXISTS");
+    }
+    await d1
+      .prepare(
+        "INSERT INTO tournaments (slug, title, password_hash, password_encrypted, data, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)"
+      )
+      .bind(
+        input.slug,
+        input.title,
+        input.passwordHash,
+        input.passwordEncrypted ?? null,
+        JSON.stringify(input.data),
+        now,
+        now
+      )
+      .run();
+    return {
+      slug: input.slug,
+      title: input.title,
+      passwordHash: input.passwordHash,
+      passwordEncrypted: input.passwordEncrypted,
+      data: input.data,
+      createdAt: now,
+      updatedAt: now,
+    };
+  }
 
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
@@ -320,6 +424,33 @@ export async function dbUpdateTournament(
 ): Promise<StoredTournament | null> {
   const now = new Date().toISOString();
 
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const existing = await d1
+      .prepare(
+        "SELECT slug, password_hash, password_encrypted, created_at FROM tournaments WHERE slug = ? LIMIT 1"
+      )
+      .bind(slug)
+      .first<Record<string, unknown>>();
+    if (!existing) return null;
+    await d1
+      .prepare("UPDATE tournaments SET title = ?, data = ?, updated_at = ? WHERE slug = ?")
+      .bind(data.title, JSON.stringify(data), now, slug)
+      .run();
+    return {
+      slug,
+      title: data.title,
+      passwordHash: String(existing.password_hash),
+      passwordEncrypted: existing.password_encrypted
+        ? String(existing.password_encrypted)
+        : undefined,
+      data,
+      createdAt: String(existing.created_at),
+      updatedAt: now,
+    };
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -375,6 +506,23 @@ export async function dbUpdateTournamentPassword(
   newPasswordHash: string,
   newPasswordEncrypted?: string
 ): Promise<boolean> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const existing = await d1
+      .prepare("SELECT slug FROM tournaments WHERE slug = ? LIMIT 1")
+      .bind(slug)
+      .first();
+    if (!existing) return false;
+    await d1
+      .prepare(
+        "UPDATE tournaments SET password_hash = ?, password_encrypted = ?, updated_at = ? WHERE slug = ?"
+      )
+      .bind(newPasswordHash, newPasswordEncrypted ?? null, new Date().toISOString(), slug)
+      .run();
+    return true;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -412,6 +560,25 @@ export async function dbUpdateTournamentPassword(
 }
 
 export async function dbListTournaments(): Promise<StoredTournament[]> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const res = await d1
+      .prepare(
+        "SELECT slug, title, password_hash, password_encrypted, data, created_at, updated_at FROM tournaments ORDER BY created_at DESC LIMIT 500"
+      )
+      .all<Record<string, unknown>>();
+    return (res.results ?? []).map((row) => ({
+      slug: String(row.slug),
+      title: String(row.title),
+      passwordHash: String(row.password_hash),
+      passwordEncrypted: row.password_encrypted ? String(row.password_encrypted) : undefined,
+      data: (typeof row.data === "string" ? JSON.parse(row.data) : row.data) as TournamentData,
+      createdAt: String(row.created_at),
+      updatedAt: String(row.updated_at),
+    }));
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -464,6 +631,18 @@ export async function dbListTournaments(): Promise<StoredTournament[]> {
 }
 
 export async function dbDeleteTournament(slug: string): Promise<boolean> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const existing = await d1
+      .prepare("SELECT slug FROM tournaments WHERE slug = ? LIMIT 1")
+      .bind(slug)
+      .first();
+    if (!existing) return false;
+    await d1.prepare("DELETE FROM tournaments WHERE slug = ?").bind(slug).run();
+    return true;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -512,6 +691,24 @@ export async function dbGetSystemConfig(): Promise<StoredSystemConfig> {
   };
 
   try {
+    const d1 = getCloudflareD1();
+    if (d1) {
+      await ensureD1Schema(d1);
+      const row = await d1
+        .prepare("SELECT settings, admin_password_hash, updated_at FROM system_config WHERE id = 'global' LIMIT 1")
+        .first<Record<string, unknown>>();
+      if (!row) return fallback;
+      const parsedSettings =
+        typeof row.settings === "string" ? JSON.parse(row.settings) : row.settings;
+      return {
+        settings: normalizeSystemSettings(parsedSettings),
+        adminPasswordHash: row.admin_password_hash
+          ? String(row.admin_password_hash)
+          : undefined,
+        updatedAt: String(row.updated_at || fallback.updatedAt),
+      };
+    }
+
     if (isPostgresConfigured()) {
       await ensurePostgresSchema();
       const sql = getSql();
@@ -578,6 +775,23 @@ export async function dbSaveSystemConfig(update: {
     updatedAt: new Date().toISOString(),
   };
 
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1
+      .prepare(
+        `INSERT INTO system_config (id, settings, admin_password_hash, updated_at)
+         VALUES ('global', ?, ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           settings = excluded.settings,
+           admin_password_hash = excluded.admin_password_hash,
+           updated_at = excluded.updated_at`
+      )
+      .bind(JSON.stringify(next.settings), next.adminPasswordHash ?? null, next.updatedAt)
+      .run();
+    return next;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -605,6 +819,24 @@ export async function dbSaveSystemConfig(update: {
 }
 
 export async function dbGetAuthAttempt(attemptKey: string): Promise<AuthAttemptRecord | null> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    const r = await d1
+      .prepare(
+        "SELECT attempt_key, failed_count, first_failed_at, locked_until FROM auth_attempts WHERE attempt_key = ? LIMIT 1"
+      )
+      .bind(attemptKey)
+      .first<Record<string, unknown>>();
+    if (!r) return null;
+    return {
+      attemptKey: String(r.attempt_key),
+      failedCount: Number(r.failed_count),
+      firstFailedAt: Number(r.first_failed_at),
+      lockedUntil: Number(r.locked_until),
+    };
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -633,6 +865,23 @@ export async function dbGetAuthAttempt(attemptKey: string): Promise<AuthAttemptR
 }
 
 export async function dbUpsertAuthAttempt(record: AuthAttemptRecord): Promise<void> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1
+      .prepare(
+        `INSERT INTO auth_attempts (attempt_key, failed_count, first_failed_at, locked_until)
+         VALUES (?, ?, ?, ?)
+         ON CONFLICT(attempt_key) DO UPDATE SET
+           failed_count = excluded.failed_count,
+           first_failed_at = excluded.first_failed_at,
+           locked_until = excluded.locked_until`
+      )
+      .bind(record.attemptKey, record.failedCount, record.firstFailedAt, record.lockedUntil)
+      .run();
+    return;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -658,6 +907,13 @@ export async function dbUpsertAuthAttempt(record: AuthAttemptRecord): Promise<vo
 }
 
 export async function dbClearAuthAttempt(attemptKey: string): Promise<void> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1.prepare("DELETE FROM auth_attempts WHERE attempt_key = ?").bind(attemptKey).run();
+    return;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();
@@ -741,6 +997,17 @@ export function summarizeSiteAnalytics(
 
 async function dbReadRawAnalytics(): Promise<SiteAnalyticsRecord> {
   try {
+    const d1 = getCloudflareD1();
+    if (d1) {
+      await ensureD1Schema(d1);
+      const row = await d1
+        .prepare("SELECT data FROM site_analytics WHERE id = 'global' LIMIT 1")
+        .first<Record<string, unknown>>();
+      if (!row) return emptyAnalyticsRecord();
+      const raw = typeof row.data === "string" ? JSON.parse(row.data) : row.data;
+      return normalizeAnalyticsRecord(raw);
+    }
+
     if (isPostgresConfigured()) {
       await ensurePostgresSchema();
       const sql = getSql();
@@ -766,6 +1033,22 @@ async function dbReadRawAnalytics(): Promise<SiteAnalyticsRecord> {
 }
 
 async function dbWriteRawAnalytics(record: SiteAnalyticsRecord): Promise<void> {
+  const d1 = getCloudflareD1();
+  if (d1) {
+    await ensureD1Schema(d1);
+    await d1
+      .prepare(
+        `INSERT INTO site_analytics (id, data, updated_at)
+         VALUES ('global', ?, ?)
+         ON CONFLICT(id) DO UPDATE SET
+           data = excluded.data,
+           updated_at = excluded.updated_at`
+      )
+      .bind(JSON.stringify(record), record.updatedAt)
+      .run();
+    return;
+  }
+
   if (isPostgresConfigured()) {
     await ensurePostgresSchema();
     const sql = getSql();

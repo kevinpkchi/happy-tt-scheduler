@@ -44,3 +44,6 @@ next-env.d.ts
 # playwright qa artifacts
 /playwright-report/
 /test-results/
+/dist/
+.vinext/
+.cloudflare/

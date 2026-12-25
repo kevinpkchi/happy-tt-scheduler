@@ -329,7 +329,9 @@ function renderFooter(data: TournamentData, theme: BracketTheme, slug: string) {
           color: theme.subtitleColor,
         }}
       >
-        {slug ? `happytt.vercel.app/t/${slug}` : "happytt.vercel.app"}
+        {slug
+          ? `${(process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev").replace(/^https?:\/\//, "")}/t/${slug}`
+          : (process.env.NEXT_PUBLIC_SITE_URL || "https://happytt.kchi-babylog.workers.dev").replace(/^https?:\/\//, "")}
       </div>
     </div>
   );

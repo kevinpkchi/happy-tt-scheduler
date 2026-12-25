@@ -7,6 +7,7 @@ import {
   USER_SESSION_COOKIE_NAME,
   verifyOAuthStatePayload,
 } from "@/lib/auth";
+import { getRuntimeEnv } from "@/lib/cf-runtime";
 
 export const dynamic = "force-dynamic";
 
@@ -15,16 +16,16 @@ function resolveOrigin(req: Request): string {
   if (url.hostname === "localhost" || url.hostname === "127.0.0.1") {
     return `${url.protocol}//${url.host}`;
   }
-  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim();
-  if (configured) {
-    return configured.replace(/\/+$/, "");
-  }
-  const forwardedProto = req.headers.get("x-forwarded-proto") || "https";
+  const forwardedProto = req.headers.get("x-forwarded-proto") || url.protocol.replace(":", "") || "https";
   const forwardedHost = req.headers.get("x-forwarded-host") || req.headers.get("host");
   if (forwardedHost) {
     return `${forwardedProto}://${forwardedHost}`;
   }
-  return "https://happytt.vercel.app";
+  const configured = getRuntimeEnv("NEXT_PUBLIC_SITE_URL")?.trim();
+  if (configured) {
+    return configured.replace(/\/+$/, "");
+  }
+  return "https://happytt.kchi-babylog.workers.dev";
 }
 
 function redirectWithError(origin: string, code: string) {
@@ -70,8 +71,8 @@ export async function GET(req: Request) {
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
       body: new URLSearchParams({
         code,
-        client_id: process.env.GOOGLE_CLIENT_ID!.trim(),
-        client_secret: process.env.GOOGLE_CLIENT_SECRET!.trim(),
+        client_id: getRuntimeEnv("GOOGLE_CLIENT_ID")!.trim(),
+        client_secret: getRuntimeEnv("GOOGLE_CLIENT_SECRET")!.trim(),
         redirect_uri: redirectUri,
         grant_type: "authorization_code",
         code_verifier: saved.verifier,
